@@ -24,7 +24,7 @@ export default function Scenarios() {
     <>
       <PageHead
         title="Skenario"
-        finding={worst ? <>{list.length} skenario sudah diuji; paling parah <b>{worst.name}</b> dengan <b className="neg">{pct(worst.lossPct)}</b> konektivitas hilang.</> : 'Skenario apa saja yang sudah diuji, dan mana yang paling parah?'}
+        finding={worst ? <>{list.length} skenario sudah diuji; paling parah <b>{worst.name}</b> dengan <b className="neg">{pct(worst.lossPct)}</b> konektivitas hilang.</> : null}
       />
       <Block title="Skenario tersimpan" flush>
         {q.error ? <BlockError error={q.error} what="Skenario" onRetry={q.reload} lastOk={q.at} />

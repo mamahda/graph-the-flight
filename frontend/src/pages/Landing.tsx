@@ -30,7 +30,7 @@ const FEATURES = [
     text: 'Bandara mana yang paling sering jadi tempat transit di kawasan ini? Lihat peringkatnya dan seberapa besar perannya.',
     img: 'changi-airport-terminal-3.jpg',
     alt: 'Aula Terminal 3 Bandara Changi, Singapura',
-    to: '/app/bandara?view=kritis',
+    to: '/app/bandara',
     cta: 'Lihat peringkat',
   },
   {

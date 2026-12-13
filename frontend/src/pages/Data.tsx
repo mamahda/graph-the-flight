@@ -44,7 +44,6 @@ export default function DataPage() {
     <>
       <PageHead
         title="Tentang data"
-        finding="Graph the Flight memakai rekaman rute penerbangan Juni 2014 untuk 11 negara Asia Tenggara. Data ini cocok untuk memahami pola jaringan, bukan untuk memesan tiket."
       />
       <div className="grid-half top">
         <div className="stack">

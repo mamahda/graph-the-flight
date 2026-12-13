@@ -90,7 +90,7 @@ function Single() {
 
   const finding = d && r
     ? <>Menutup <span className="mono">{closedCodes.join(', ')}</span> memutus <b className="neg">{pct(r.lossPct)}</b> pasangan bandara yang tadinya terhubung dan mengisolasi <b>{num(iso.length)}</b> bandara.</>
-    : q.loading ? <Skel w={420} /> : 'Pilih bandara yang ditutup lalu jalankan simulasi.'
+    : q.loading ? <Skel w={420} /> : null
 
   const route = d?.route
   const mapRoutes: MapRoute[] = []
@@ -304,7 +304,7 @@ function Ranking() {
     <>
       <PageHead
         title="Simulasi penutupan"
-        finding={top ? <>Menutup <span className="mono">{top.code}</span> paling merusak jaringan: <b className="neg">{pct(top.lossPct)}</b> pasangan bandara terputus.</> : 'Bandara mana yang paling merusak jaringan bila ditutup? Hitung untuk 10 bandara transit terpenting.'}
+        finding={top ? <>Menutup <span className="mono">{top.code}</span> paling merusak jaringan: <b className="neg">{pct(top.lossPct)}</b> pasangan bandara terputus.</> : null}
         actions={<>{data?.computedAt && <span className="small muted">Dihitung {time(data.computedAt)}</span>}<button className="btn primary" onClick={runAll} disabled={!!progress}>Hitung ranking 10 kandidat</button></>}
       />
       <SimTabs tab="ranking" />

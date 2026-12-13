@@ -121,7 +121,7 @@ def transit_hubs(from_: Annotated[int, Query(alias="from", ge=0)], to: AirportId
 # ---------------------------------------------------------------- Q3
 @app.get("/critical")
 def critical(
-    top: Annotated[int, Query(ge=5, le=100)] = 20,
+    top: Annotated[int, Query(ge=5, le=500)] = 20,
     country: str | None = None,
     refresh: bool = False,
 ):

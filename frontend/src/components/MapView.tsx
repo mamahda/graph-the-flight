@@ -101,6 +101,15 @@ function FitBounds({ points, focus }: { points: [number, number][]; focus: [numb
   return null
 }
 
+// Leaflet bisa menjadwalkan redraw kanvas (mis. karena perubahan gaya hover) yang baru berjalan
+// setelah peta dilepas saat pindah halaman; tanpa konteks kanvas, _redraw melempar error.
+const canvasProto = L.Canvas.prototype as unknown as { _redraw: () => void; _ctx?: CanvasRenderingContext2D; _map?: L.Map }
+const origRedraw = canvasProto._redraw
+canvasProto._redraw = function (this: typeof canvasProto) {
+  if (!this._map || !this._ctx) return
+  origRedraw.call(this)
+}
+
 const closedIcon = L.divIcon({
   className: '',
   html: '<div style="width:18px;height:18px;border-radius:50%;border:2px solid #b3261e;background:#fff;display:flex;align-items:center;justify-content:center;color:#b3261e;font-weight:700;font-size:13px;line-height:1;font-family:IBM Plex Sans,sans-serif">×</div>',

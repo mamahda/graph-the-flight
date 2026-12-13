@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Bar, Block, BlockError, PageHead, Skel, TableSkeleton } from '../components/Block'
+import { Bar, Block, BlockError, PageHead, TableSkeleton } from '../components/Block'
 import { KpiStrip } from '../components/Kpi'
 import { MapView } from '../components/MapView'
 import { RouteSearch } from '../components/RouteSearch'
@@ -15,21 +15,12 @@ export default function Summary() {
   const navigate = useNavigate()
   const d = q.data
   const items = d?.critical.items ?? []
-  const [hub, second] = items
-  const ratio = hub && second && second.score ? hub.score / second.score : null
+  const [hub] = items
 
   return (
     <>
       <PageHead
         title="Dashboard"
-        finding={
-          d ? (
-            <>
-              <b>{num(d.airports)}</b> bandara dan <b>{num(d.connections)}</b> koneksi langsung
-              {hub ? <>; <span className="mono">{hub.code}</span> adalah titik transit terpenting, perannya <b>{num(ratio, 1)}×</b> bandara kedua.</> : '.'}
-            </>
-          ) : q.loading ? <Skel w={420} /> : null
-        }
         actions={hub && <button className="btn" onClick={() => navigate(`/app/simulasi?closed=${hub.airportId}`)}>Simulasikan penutupan <span className="mono">{hub.code}</span></button>}
       />
       <Block title="Mau terbang ke mana?" className="search-block"><RouteSearch /></Block>
@@ -51,7 +42,7 @@ export default function Summary() {
             <Block title="Peta jaringan" flush className="map-col">
               <MapView marked={items.map((i) => i.airportId)} />
             </Block>
-            <Block title="Bandara transit terpenting" actions={<Link to="/app/bandara?view=kritis" className="small">Lihat semua</Link>} flush>
+            <Block title="Bandara transit terpenting" actions={<Link to="/app/bandara" className="small">Lihat semua</Link>} flush>
               {q.loading && !d ? <TableSkeleton rows={5} cols={3} /> : !d?.gds ? (
                 <p className="block-note">Peringkat bandara sedang tidak tersedia. Coba lagi nanti; pencarian rute dan simulasi tetap bisa dipakai.</p>
               ) : (

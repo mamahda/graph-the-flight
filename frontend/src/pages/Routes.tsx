@@ -104,7 +104,7 @@ export default function RoutesPage() {
         ? <> dengan {pT === 0 ? 'penerbangan langsung' : `maksimal ${pT} transit`}. Rute tersingkat butuh <b>{d.fewestTransit} transit</b>{d.fewestTransit > TRANSITS[TRANSITS.length - 1] ? ', di atas batas yang bisa dipilih' : ''}.</>
         : <> dalam data historis.</>}</>
       : <><b>{num(d.found)}{d.truncated ? '+' : ''} rute</b> {pT === 0 ? 'langsung' : <>dengan maksimal {pT} transit</>}{counts && d.byTransit!.length > 1 ? <> ({counts})</> : ''}. Terbaik: <b>{best.transit === 0 ? 'langsung' : `${best.transit} transit`}</b>, <b>{km(best.totalKm)} km</b>{best.transit > 0 && <> lewat <span className="mono">{best.airports.slice(1, -1).map((a) => a.code).join(', ')}</span></>}.</>
-    : q.loading ? <Skel w={380} /> : 'Pilih asal, tujuan, dan batas transit. Semua rute dalam batas itu akan ditampilkan.'
+    : q.loading ? <Skel w={380} /> : null
 
   return (
     <>
