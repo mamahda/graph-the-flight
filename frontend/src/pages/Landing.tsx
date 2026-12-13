@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mark } from '../components/Icons'
 import { RouteSearch } from '../components/RouteSearch'
 import { MapView } from '../components/MapView'
 import { api, post } from '../lib/api'
 import { num, pct } from '../lib/format'
-import { useQuery } from '../lib/state'
+import { useNetwork, useQuery } from '../lib/state'
 import type { SimulationResult, Summary } from '../lib/types'
 
-// Foto berlisensi terbuka dari Wikimedia Commons; kreditnya wajib tampil (lihat PHOTO_CREDITS).
+// Foto berlisensi terbuka dari Wikimedia Commons; kreditnya wajib tampil (lihat footer).
 const PHOTO_CREDITS = [
   { title: 'Soekarno-Hatta Airport aerial view', by: 'Gunawan Kartapranata', license: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/w/index.php?curid=44842703' },
   { title: 'Changi Airport Terminal 3', by: 'RoB', license: 'CC BY-SA 3.0', page: 'https://commons.wikimedia.org/w/index.php?curid=7850309' },
@@ -16,43 +16,19 @@ const PHOTO_CREDITS = [
   { title: 'Planes at Ngurah Rai Airport, Bali', by: 'BxHxTxCx', license: 'CC BY-SA 2.0', page: 'https://commons.wikimedia.org/w/index.php?curid=51711122' },
 ]
 
-const FEATURES = [
-  {
-    title: 'Cari rute transit',
-    text: 'Pilih kota asal dan tujuan. Kami tunjukkan rute dengan transit paling sedikit atau jarak terpendek, beserta maskapai di tiap segmen.',
-    img: 'soekarno-hatta-airport-aerial-view.jpg',
-    alt: 'Bandara Soekarno-Hatta, Jakarta, dilihat dari udara',
-    to: '/app/rute',
-    cta: 'Cari rute',
-  },
-  {
-    title: 'Kenali bandara penting',
-    text: 'Bandara mana yang paling sering jadi tempat transit di kawasan ini? Lihat peringkatnya dan seberapa besar perannya.',
-    img: 'changi-airport-terminal-3.jpg',
-    alt: 'Aula Terminal 3 Bandara Changi, Singapura',
-    to: '/app/bandara',
-    cta: 'Lihat peringkat',
-  },
-  {
-    title: 'Simulasikan bandara tutup',
-    text: 'Tutup satu sampai lima bandara, misalnya karena cuaca atau erupsi, lalu lihat kota mana yang terputus dan rute penggantinya.',
-    img: 'suvarnabhumi-airport-hall-bangkok-thailand.jpg',
-    alt: 'Aula keberangkatan Bandara Suvarnabhumi, Bangkok',
-    to: '/app/simulasi',
-    cta: 'Coba simulasi',
-  },
+const PHOTOS = [
+  { img: 'soekarno-hatta-airport-aerial-view.jpg', alt: 'Bandara Soekarno-Hatta, Jakarta, dilihat dari udara', caption: 'Soekarno-Hatta, Jakarta' },
+  { img: 'changi-airport-terminal-3.jpg', alt: 'Aula Terminal 3 Bandara Changi, Singapura', caption: 'Changi, Singapura' },
+  { img: 'suvarnabhumi-airport-hall-bangkok-thailand.jpg', alt: 'Aula keberangkatan Bandara Suvarnabhumi, Bangkok', caption: 'Suvarnabhumi, Bangkok' },
 ]
 
 export default function Landing() {
   const summary = useQuery<Summary>('summary', () => api<Summary>('/summary'))
   const d = summary.data
   const hub = d?.critical.items[0]
+  const { net } = useNetwork()
+  const allIds = useMemo(() => net?.airports.map((a) => a.airportId), [net])
   const [sim, setSim] = useState<SimulationResult | null>(null)
-
-  useEffect(() => {
-    document.title = 'Graph the Flight: rute penerbangan Asia Tenggara'
-    return () => { document.title = 'Graph the Flight' }
-  }, [])
 
   useEffect(() => {
     if (!hub) return
@@ -61,12 +37,22 @@ export default function Landing() {
     return () => { alive = false }
   }, [hub])
 
+  // Isi "struk" jaringan; nilai kosong tampil sebagai elipsis sampai data tiba.
+  const slip: [string, string][] = [
+    ['Bandara', d ? num(d.airports) : '…'],
+    ['Rute langsung', d ? num(d.connections) : '…'],
+    ['Maskapai', d ? num(d.airlines) : '…'],
+    ['Negara', '11'],
+    ['Rute dengan satu maskapai', d ? num(d.singleAirline) : '…'],
+    ['Periode data', 'Juni 2014'],
+  ]
 
   return (
     <div className="landing">
       <header className="l-nav">
         <Link to="/" className="brand"><Mark /><span className="brand-name">Graph the Flight</span></Link>
         <nav aria-label="Bagian halaman">
+          <a href="#jaringan">Jaringan</a>
           <a href="#fitur">Fitur</a>
           <a href="#cara">Cara pakai</a>
           <a href="#data">Tentang data</a>
@@ -75,87 +61,104 @@ export default function Landing() {
       </header>
 
       <main>
+        {/* Hero: foto satu layar penuh, judul dan boarding pass pencari rute di sisi kanan */}
         <section className="l-hero">
-          <div className="l-hero-text">
-            <h1>Peta rute udara Asia Tenggara</h1>
-            <p className="l-lead">
-              Kalau satu bandara tutup, ke mana Anda masih bisa terbang? Graph the Flight memetakan {d ? num(d.connections) : '1.123'} rute langsung
-              antara {d ? num(d.airports) : '212'} bandara di 11 negara, lengkap dengan rute transit dan dampak setiap penutupan.
+          <img className="l-hero-bg" src="/images/pesawat-landasan.jpg" width="2000" height="1206" alt="" fetchPriority="high" />
+          <div className="l-hero-inner">
+            <h1>Graph the Flight</h1>
+            <p className="l-hero-sub">
+              Cari rute penerbangan di Asia Tenggara dan lihat ke mana Anda masih bisa terbang ketika satu bandara tutup.
             </p>
-
-            <RouteSearch />
+            <div className="l-ticket">
+              <div className="l-ticket-head">
+                <span>Mau terbang ke mana?</span>
+                <Mark />
+              </div>
+              <RouteSearch />
+            </div>
           </div>
-          <figure className="l-hero-photo">
-            <img src="/images/pesawat-landasan.jpg" width="2000" height="1206" alt="Jet bermesin ganda bersiap di landasan dengan pegunungan di belakangnya" fetchPriority="high" />
-          </figure>
         </section>
 
-        <section className="l-stats" aria-label="Angka utama">
-          <div><b>{d ? num(d.airports) : '…'}</b><span>bandara</span></div>
-          <div><b>{d ? num(d.connections) : '…'}</b><span>rute langsung</span></div>
-          <div><b>{d ? num(d.airlines) : '…'}</b><span>maskapai</span></div>
-          <div><b>11</b><span>negara</span></div>
+        {/* Jaringan: peta separuh kiri, struk data dan titik transit terpenting di kanan */}
+        <section className="l-net" id="jaringan">
+          <div className="l-net-map" data-ui>
+            <MapView height="tall" fit={allIds} marked={d?.critical.items.slice(0, 5).map((i) => i.airportId) ?? []} label="Peta semua rute langsung di Asia Tenggara" />
+          </div>
+          <div className="l-net-text">
+            <h2>Jaringan dalam angka</h2>
+            <ul className="l-slip" aria-label="Ringkasan data jaringan">
+              {slip.map(([k, v]) => <li key={k}><span>{k}</span><i aria-hidden /><b>{v}</b></li>)}
+            </ul>
+            {hub && (
+              <div className="l-hub">
+                <h3>Titik transit terpenting: {hub.code}</h3>
+                <p>
+                  {hub.city} menjadi tempat transit paling sering di kawasan ini.{' '}
+                  {sim ? (
+                    <>
+                      Jika bandara ini tutup, <b className="neg">{pct(sim.reachability.lossPct)}</b> pasangan kota tidak lagi bisa saling dijangkau, dan{' '}
+                      <b>{num(sim.isolated.length)}</b> bandara kehilangan semua penerbangannya.
+                    </>
+                  ) : 'Menghitung dampak penutupannya…'}
+                </p>
+                <div className="l-actions">
+                  <Link className="btn primary" to={`/app/simulasi?closed=${hub.airportId}&run=1`}>Lihat simulasinya</Link>
+                  <Link className="btn" to={`/app/bandara/${hub.airportId}`}>Profil bandara {hub.code}</Link>
+                </div>
+              </div>
+            )}
+          </div>
         </section>
 
-        {hub && (
-          <section className="l-finding">
-            <div className="l-finding-map" data-ui>
-              <MapView height={440} marked={d?.critical.items.slice(0, 5).map((i) => i.airportId) ?? []} label="Peta semua rute langsung di Asia Tenggara" />
+        {/* Fitur: dicetak seperti daftar menu, berdampingan dengan foto bandara */}
+        <section className="l-menu-sec" id="fitur">
+          <div className="l-wrap l-menu-grid">
+            <div className="l-menu">
+              <h2>Yang bisa Anda lakukan</h2>
+              <ul>
+                <li>
+                  <Link to="/app/rute"><span>Cari rute transit</span><i aria-hidden /><b>{d ? num(d.connections) : '1.123'} rute</b></Link>
+                  <p>Rute dengan transit paling sedikit atau jarak terpendek, beserta maskapai di tiap penerbangan.</p>
+                </li>
+                <li>
+                  <Link to="/app/bandara"><span>Kenali bandara penting</span><i aria-hidden /><b>{d ? num(d.airports) : '212'} bandara</b></Link>
+                  <p>Bandara mana yang paling sering jadi tempat transit, dan seberapa besar perannya.</p>
+                </li>
+                <li>
+                  <Link to="/app/simulasi"><span>Simulasikan bandara tutup</span><i aria-hidden /><b>maks. 5 bandara</b></Link>
+                  <p>Misalnya karena cuaca atau erupsi: lihat kota yang terputus dan rute penggantinya.</p>
+                </li>
+              </ul>
             </div>
-            <div className="l-finding-text">
-            <h2>Titik transit terpenting: {hub.code}</h2>
-            <p className="l-lead">
-              {hub.city} menjadi tempat transit paling sering di kawasan ini.{' '}
-              {sim ? (
-                <>
-                  Jika bandara ini tutup, <b className="neg">{pct(sim.reachability.lossPct)}</b> pasangan kota tidak lagi bisa saling dijangkau, dan{' '}
-                  <b>{num(sim.isolated.length)}</b> bandara kehilangan semua penerbangannya.
-                </>
-              ) : 'Menghitung dampak penutupannya…'}{' '}
-              {d && <>Selain itu, {pct((100 * d.singleAirline) / d.connections)} rute langsung hanya dilayani satu maskapai.</>}
-            </p>
-            <div className="l-actions">
-              <Link className="btn primary" to={`/app/simulasi?closed=${hub.airportId}&run=1`}>Lihat simulasinya</Link>
-              <Link className="btn" to={`/app/bandara/${hub.airportId}`}>Profil bandara {hub.code}</Link>
+            <div className="l-plates">
+              {PHOTOS.map((p) => (
+                <figure key={p.img}>
+                  <img src={`/images/${p.img}`} alt={p.alt} width="1200" height="800" loading="lazy" decoding="async" />
+                  <figcaption>{p.caption}</figcaption>
+                </figure>
+              ))}
             </div>
-            </div>
-          </section>
-        )}
-
-        <section className="l-section" id="fitur">
-          <h2>Yang bisa Anda lakukan</h2>
-          <ul className="l-features">
-            {FEATURES.map(({ title, text, to, cta, img, alt }) => (
-              <li key={to}>
-                <Link to={to} className="l-feature">
-                  <img src={`/images/${img}`} alt={alt} width="1200" height="800" loading="lazy" decoding="async" />
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                  <span className="l-feature-cta">{cta} →</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          </div>
         </section>
 
-        <section className="l-section" id="cara">
+        {/* Cara pakai: tiga sobekan tiket */}
+        <section className="l-wrap l-steps-sec" id="cara">
           <h2>Cara pakai</h2>
-          <ol className="l-steps">
-            <li><b>Pilih bandara.</b> Ketik nama kota atau kode tiga huruf, misalnya "Bali" atau DPS.</li>
-            <li><b>Bandingkan rute.</b> Urutkan menurut jumlah transit atau jarak, lalu lihat jalurnya di peta.</li>
-            <li><b>Uji gangguan.</b> Tutup bandara transit dengan satu klik dan lihat rute pengganti beserta tambahan jaraknya.</li>
+          <ol className="l-stubs">
+            <li><b>Pilih bandara</b>Ketik nama kota atau kode tiga huruf, misalnya "Bali" atau DPS.</li>
+            <li><b>Bandingkan rute</b>Urutkan menurut jumlah transit atau jarak, lalu lihat jalurnya di peta.</li>
+            <li><b>Uji gangguan</b>Tutup bandara transit dengan satu klik dan lihat rute pengganti beserta tambahan jaraknya.</li>
           </ol>
         </section>
 
-        <section className="l-section l-data" id="data">
-          <div>
+        {/* Tentang data: lembar di atas foto Ngurah Rai, dengan sobekan berisi tautan rincian */}
+        <section className="l-data-sec" id="data">
+          <img className="l-data-bg" src="/images/planes-at-ngurah-rai-airport-bali-indonesia.jpg" alt="" width="1200" height="700" loading="lazy" decoding="async" />
+          <div className="l-sheet">
             <h2>Tentang data</h2>
-            <img className="l-data-photo" src="/images/planes-at-ngurah-rai-airport-bali-indonesia.jpg" alt="Pesawat beberapa maskapai parkir di Bandara Ngurah Rai, Bali" width="1200" height="700" loading="lazy" decoding="async" />
-          </div>
-          <div>
             <p>
               Rute berasal dari <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a>, basis data penerbangan yang terbuka untuk umum.
-              Data ini menggambarkan jaringan penerbangan pada saat itu, bukan jadwal hari ini, jadi gunakan untuk memahami pola jaringan, bukan untuk memesan tiket.
+              Data ini menggambarkan jaringan penerbangan pada saat itu, bukan jadwal hari ini: gunakan untuk memahami pola jaringan, bukan untuk memesan tiket.
             </p>
             <dl className="l-data-facts">
               <dt>Periode</dt><dd>Rute yang tercatat pada Juni 2014</dd>
@@ -164,31 +167,48 @@ export default function Landing() {
               <dt>Jarak</dt><dd>Garis lurus di permukaan bumi antara dua bandara, bukan jalur terbang sebenarnya</dd>
               <dt>Lisensi</dt><dd>Open Database License (ODbL)</dd>
             </dl>
-            <p className="small"><Link to="/app/data">Rincian data dan cara angka dihitung →</Link></p>
+            <div className="l-sheet-stub">
+              <Link to="/app/data">Rincian data dan cara angka dihitung →</Link>
+            </div>
           </div>
         </section>
 
-        <section className="l-cta">
-          <div>
+        {/* Ajakan: kartu balasan di atas bidang biru */}
+        <section className="l-reply">
+          <p className="l-reply-note">Tanpa daftar akun. Buka aplikasinya dan mulai dari kota tempat Anda berada sekarang.</p>
+          <div className="l-reply-card">
             <h2>Mulai dari kota Anda</h2>
-            <p>Gratis, tanpa daftar akun.</p>
+            <p>Cari rute, kenali bandara penting, dan uji apa yang terjadi saat satu bandara tutup.</p>
+            <Link to="/app" className="btn primary">Buka aplikasi</Link>
           </div>
-          <Link to="/app" className="btn primary">Buka aplikasi</Link>
         </section>
       </main>
 
       <footer className="l-foot">
-        <p className="l-foot-name"><Mark /> Graph the Flight</p>
-        <p className="small muted">
-          Data rute <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a> (ODbL), Juni 2014 ·
-          Peta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, Esri
-        </p>
-        <p className="small muted l-credits">
-          Foto via Wikimedia Commons:{' '}
-          {PHOTO_CREDITS.map((c, i) => (
-            <span key={c.page}>{i > 0 && ' · '}<a href={c.page} target="_blank" rel="noreferrer">{c.title}</a>, {c.by} ({c.license})</span>
-          ))}
-        </p>
+        <div className="l-wrap">
+          <p className="l-foot-name"><Mark /> Graph the Flight</p>
+          <div className="l-foot-cols">
+            <nav aria-label="Tautan footer">
+              <Link to="/app">Dashboard</Link>
+              <Link to="/app/rute">Rute</Link>
+              <Link to="/app/bandara">Bandara</Link>
+              <Link to="/app/simulasi">Simulasi</Link>
+              <Link to="/app/data">Tentang data</Link>
+            </nav>
+            <div className="l-foot-credits">
+              <p>
+                Data rute <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a> (ODbL), Juni 2014 ·
+                Peta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, Esri
+              </p>
+              <p>
+                Foto via Wikimedia Commons:{' '}
+                {PHOTO_CREDITS.map((c, i) => (
+                  <span key={c.page}>{i > 0 && ' · '}<a href={c.page} target="_blank" rel="noreferrer">{c.title}</a>, {c.by} ({c.license})</span>
+                ))}
+              </p>
+            </div>
+          </div>
+        </div>
       </footer>
     </div>
   )

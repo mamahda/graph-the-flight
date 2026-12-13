@@ -61,8 +61,8 @@ export default function AirportPage() {
             ]}
           />
           <div className="grid-2-1">
-            <Block title="Peta koneksi langsung" flush className="map-col">
-              <MapView height={420} airportIds={ego.ids} edges={ego.edges} marked={[id]} fit={ego.ids} label={`Peta koneksi langsung ${a?.code ?? ''}`} />
+            <Block title="Peta koneksi langsung" flush className="map-col map-fill">
+              <MapView airportIds={ego.ids} edges={ego.edges} marked={[id]} fit={ego.ids} label={`Peta koneksi langsung ${a?.code ?? ''}`} />
             </Block>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>
               <Block title="Tujuan langsung" flush>
