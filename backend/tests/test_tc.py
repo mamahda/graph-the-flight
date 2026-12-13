@@ -192,3 +192,23 @@ def test_health_and_stats(client):
     assert client.get("/health").json()["status"] == "ok"
     s = client.get("/stats").json()["data"]
     assert s["totalNodes"] > 0 and any(l["label"] == "Airport" for l in s["labels"])
+
+
+def test_all_routes_within_transit_limit(client):
+    # AAA→BBB punya dua jalur 1 transit (lewat XXX dan YYY), tanpa penerbangan langsung
+    _, j = get(client, "/routes", **{"from": A, "to": B, "maxTransit": 1})
+    d = j["data"]
+    assert d["status"] == "OK" and d["found"] == 2 and not d["truncated"]
+    assert {tuple(codes(r)) for r in d["routes"]} == {("AAA", "XXX", "BBB"), ("AAA", "YYY", "BBB")}
+    assert codes(d["routes"][0]) == ["AAA", "XXX", "BBB"]  # jarak lebih pendek di urutan pertama
+    assert d["byTransit"] == [{"transit": 1, "count": 2}]
+
+    # transit 0: tidak ada, tapi server memberi tahu butuh minimal 1 transit
+    _, j = get(client, "/routes", **{"from": A, "to": B, "maxTransit": 0})
+    assert j["data"]["status"] == "NO_PATH" and j["data"]["fewestTransit"] == 1
+
+    # bandara yang dikecualikan tidak dilewati
+    _, j = get(client, "/routes", **{"from": A, "to": B, "maxTransit": 2, "exclude": str(X)})
+    assert [codes(r) for r in j["data"]["routes"]] == [["AAA", "YYY", "BBB"]]
+
+    assert client.get("/routes", params={"from": A, "to": B, "maxTransit": 4}).status_code == 400

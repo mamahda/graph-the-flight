@@ -105,11 +105,12 @@ def routes(
     by: Literal["hops", "distance"] = "hops",
     k: Annotated[int, Query(ge=1, le=10)] = 5,
     exclude: str | None = None,
+    max_transit: Annotated[int | None, Query(alias="maxTransit", ge=0, le=config.MAX_TRANSIT)] = None,
 ):
     closed = parse_ids(exclude, "exclude")
     if len(closed) > config.MAX_CLOSED:
         raise ApiError(400, "INVALID_PARAM", f"exclude maksimal {config.MAX_CLOSED} bandara")
-    return ok(services.find_routes(from_, to, by, k, closed))
+    return ok(services.find_routes(from_, to, by, k, closed, max_transit))
 
 
 @app.get("/transit-hubs")

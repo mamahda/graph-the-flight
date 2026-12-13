@@ -16,7 +16,7 @@ export function RouteSearch({ examples = true }: { examples?: boolean }) {
   const { byId } = useNetwork()
   const [from, setFrom] = useState<SearchHit | null>(null)
   const [to, setTo] = useState<SearchHit | null>(null)
-  const go = (f: number, t: number) => navigate(`/app/rute?${new URLSearchParams({ from: String(f), to: String(t), by: 'hops', k: '5', run: '1' })}`)
+  const go = (f: number, t: number) => navigate(`/app/rute?${new URLSearchParams({ from: String(f), to: String(t), by: 'hops', transit: '2', run: '1' })}`)
   const code = (id: number) => byId.get(id)?.code
   const city = (id: number) => byId.get(id)?.city
 

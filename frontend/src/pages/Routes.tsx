@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AirportCombobox } from '../components/AirportCombobox'
 import { Block, BlockError, PageHead, Skel, TableSkeleton } from '../components/Block'
@@ -14,6 +14,15 @@ import type { RoutesResult, SingleAirlineResult, TransitHub } from '../lib/types
 
 type By = 'hops' | 'distance'
 const intOr = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null)
+/** Batas transit yang bisa dipilih; server menolak di atas 3. */
+const TRANSITS = [0, 1, 2, 3]
+const DEFAULT_TRANSIT = 2
+const transitOf = (v: string | null) => (v != null && TRANSITS.includes(Number(v)) && v !== '' ? Number(v) : DEFAULT_TRANSIT)
+const transitLabel = (t: number) => (t === 0 ? 'Langsung saja' : `Maks. ${t} transit`)
+/** Strip dirender bertahap supaya ribuan rute tidak membekukan halaman. */
+const CHUNK = 60
+/** Peta hanya menggambar rute terpilih + sejumlah alternatif teratas agar tetap terbaca. */
+const MAP_ALTS = 30
 
 export default function RoutesPage() {
   const [params, setParams] = useSearchParams()
@@ -24,46 +33,78 @@ export default function RoutesPage() {
   const [from, setFrom] = useState<number | null>(intOr(params.get('from')))
   const [to, setTo] = useState<number | null>(intOr(params.get('to')))
   const [by, setBy] = useState<By>((params.get('by') as By) === 'distance' ? 'distance' : 'hops')
-  const [k, setK] = useState<number>([3, 5, 10].includes(Number(params.get('k'))) ? Number(params.get('k')) : 5)
+  const [transit, setTransit] = useState<number>(transitOf(params.get('transit')))
   const [sel, setSel] = useState(0)
+  const [shown, setShown] = useState(CHUNK)
+  const listRef = useRef<HTMLDivElement>(null)
+  const moreRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setFrom(intOr(params.get('from')))
     setTo(intOr(params.get('to')))
     if (params.get('by')) setBy(params.get('by') === 'distance' ? 'distance' : 'hops')
+    if (params.get('transit')) setTransit(transitOf(params.get('transit')))
   }, [params])
 
   const run = params.get('run') === '1'
   const pf = intOr(params.get('from')), pt = intOr(params.get('to'))
   const pBy = params.get('by') === 'distance' ? 'distance' : 'hops'
-  const pK = Number(params.get('k')) || 5
-  const key = run && pf && pt && pf !== pt ? `routes:${pf}:${pt}:${pBy}:${pK}` : null
-  const q = useQuery<RoutesResult>(key, () => api<RoutesResult>('/routes' + qs({ from: pf, to: pt, by: pBy, k: pK })))
+  const pT = transitOf(params.get('transit'))
+  const key = run && pf && pt && pf !== pt ? `routes:${pf}:${pt}:${pBy}:t${pT}` : null
+  const q = useQuery<RoutesResult>(key, () => api<RoutesResult>('/routes' + qs({ from: pf, to: pt, by: pBy, maxTransit: pT })))
   const hubsKey = key ? `hubs:${pf}:${pt}` : null
   const hubs = useQuery<{ items: TransitHub[] }>(hubsKey, () => api('/transit-hubs' + qs({ from: pf, to: pt })))
-  useEffect(() => setSel(0), [key])
+  useEffect(() => {
+    setSel(0)
+    setShown(CHUNK)
+    listRef.current?.scrollTo({ top: 0 })
+  }, [key])
 
   const same = from != null && from === to
   const canRun = from != null && to != null && !same
   const submit = () => {
     if (!canRun) return
-    setParams({ from: String(from), to: String(to), by, k: String(k), run: '1' })
+    setParams({ from: String(from), to: String(to), by, transit: String(transit), run: '1' })
   }
+  const clear = () => {
+    setFrom(null)
+    setTo(null)
+    setBy('hops')
+    setTransit(DEFAULT_TRANSIT)
+    setParams({})
+  }
+  const dirty = from != null || to != null || run
 
   const d = q.data
   const routes = d?.routes ?? []
   const chosen = routes[sel]
   const mapRoutes: MapRoute[] = useMemo(() => {
     const ids = (r: typeof routes[number]) => r.airports.map((a) => a.airportId)
-    return routes.map((r, i) => ({ ids: ids(r), kind: (i === sel ? 'main' : 'alt') as MapRoute['kind'], key: String(i) })).sort((a) => (a.kind === 'main' ? 1 : -1))
+    const alts = routes.slice(0, MAP_ALTS).map((r, i) => ({ r, i })).filter(({ i }) => i !== sel)
+    return [
+      ...alts.map(({ r, i }) => ({ ids: ids(r), kind: 'alt' as MapRoute['kind'], key: String(i) })),
+      ...(routes[sel] ? [{ ids: ids(routes[sel]), kind: 'main' as MapRoute['kind'], key: String(sel) }] : []),
+    ]
   }, [routes, sel])
 
+  // muat strip berikutnya saat pengguna menggulir mendekati akhir daftar
+  useEffect(() => {
+    const el = moreRef.current, root = listRef.current
+    if (!el || !root || shown >= routes.length) return
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setShown((n) => n + CHUNK) }, { root, rootMargin: '400px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [shown, routes.length])
+
   const best = routes[0]
+  const counts = (d?.byTransit ?? []).map((b) => `${b.transit === 0 ? 'langsung' : `${b.transit} transit`}: ${num(b.count)}`).join(', ')
   const finding = d
     ? d.status === 'NO_PATH'
-      ? <>Tidak ada rute dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{d.destination.code}</span> dalam data historis.</>
-      : <>Rute terbaik: <b>{best.transit === 0 ? 'langsung' : `${best.transit} transit`}</b>, <b>{km(best.totalKm)} km</b>{best.transit > 0 && <> lewat <span className="mono">{best.airports.slice(1, -1).map((a) => a.code).join(', ')}</span></>}. {routes.length > 1 ? `${routes.length - 1} alternatif lain ditemukan.` : 'Tidak ada alternatif lain dalam batas 4 segmen.'}{d.found < pK && routes.length > 1 ? ` Hanya ${d.found - 1} alternatif ditemukan.` : ''}</>
-    : q.loading ? <Skel w={380} /> : 'Pilih asal dan tujuan, lalu cari rute terbaik dan alternatifnya.'
+      ? <>Tidak ada rute dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{d.destination.code}</span>{d.fewestTransit != null
+        ? <> dengan {pT === 0 ? 'penerbangan langsung' : `maksimal ${pT} transit`}. Rute tersingkat butuh <b>{d.fewestTransit} transit</b>{d.fewestTransit > TRANSITS[TRANSITS.length - 1] ? ', di atas batas yang bisa dipilih' : ''}.</>
+        : <> dalam data historis.</>}</>
+      : <><b>{num(d.found)}{d.truncated ? '+' : ''} rute</b> {pT === 0 ? 'langsung' : <>dengan maksimal {pT} transit</>}{counts && d.byTransit!.length > 1 ? <> ({counts})</> : ''}. Terbaik: <b>{best.transit === 0 ? 'langsung' : `${best.transit} transit`}</b>, <b>{km(best.totalKm)} km</b>{best.transit > 0 && <> lewat <span className="mono">{best.airports.slice(1, -1).map((a) => a.code).join(', ')}</span></>}.</>
+    : q.loading ? <Skel w={380} /> : 'Pilih asal, tujuan, dan batas transit. Semua rute dalam batas itu akan ditampilkan.'
 
   return (
     <>
@@ -71,7 +112,7 @@ export default function RoutesPage() {
       <form className="input-row" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <div className="field">
           <label>Asal</label>
-          <AirportCombobox ariaLabel="Bandara asal" placeholder="Kode, nama, atau kota" value={from} width={240} onSelect={(h) => setFrom(h.airportId)} onClear={() => setFrom(null)} />
+          <AirportCombobox ariaLabel="Bandara asal" placeholder="Kode, nama, atau kota" value={from} width={190} onSelect={(h) => setFrom(h.airportId)} onClear={() => setFrom(null)} />
           <span className="field-error" />
         </div>
         <div className="field">
@@ -81,30 +122,33 @@ export default function RoutesPage() {
         </div>
         <div className="field">
           <label>Tujuan</label>
-          <AirportCombobox ariaLabel="Bandara tujuan" placeholder="Kode, nama, atau kota" value={to} width={240} onSelect={(h) => setTo(h.airportId)} onClear={() => setTo(null)} />
+          <AirportCombobox ariaLabel="Bandara tujuan" placeholder="Kode, nama, atau kota" value={to} width={190} onSelect={(h) => setTo(h.airportId)} onClear={() => setTo(null)} />
           <span className="field-error" role="alert">{same ? 'Tujuan tidak boleh sama dengan asal' : ''}</span>
         </div>
         <div className="field">
-          <label>Kriteria</label>
-          <Segmented label="Kriteria rute" value={by} onChange={setBy} options={[{ value: 'hops', label: 'Transit paling sedikit' }, { value: 'distance', label: 'Jarak terpendek' }]} />
+          <label>Urutkan</label>
+          <Segmented label="Urutkan rute" value={by} onChange={setBy} options={[{ value: 'hops', label: 'Transit paling sedikit' }, { value: 'distance', label: 'Jarak terpendek' }]} />
           <span className="field-error" />
         </div>
         <div className="field">
-          <label htmlFor="k">Alternatif</label>
-          <select id="k" className="select" value={k} onChange={(e) => setK(Number(e.target.value))}>
-            {[3, 5, 10].map((v) => <option key={v} value={v}>{v}</option>)}
+          <label htmlFor="transit">Transit</label>
+          <select id="transit" className="select" value={transit} onChange={(e) => setTransit(Number(e.target.value))}>
+            {TRANSITS.map((v) => <option key={v} value={v}>{transitLabel(v)}</option>)}
           </select>
           <span className="field-error" />
         </div>
         <div className="field">
           <label>&nbsp;</label>
-          <button className="btn primary" type="submit" disabled={!canRun || q.loading}>Cari rute</button>
+          <span className="btn-pair">
+            <button className="btn primary" type="submit" disabled={!canRun || q.loading}>Cari rute</button>
+            <button className="btn" type="button" onClick={clear} disabled={!dirty}>Bersihkan</button>
+          </span>
           <span className="field-error" />
         </div>
       </form>
 
       <div className="grid-1-2">
-        <Block title="Rute ditemukan" flush>
+        <Block title="Rute ditemukan" flush actions={d && d.found > 0 && <span className="small muted">{num(d.found)}{d.truncated ? '+' : ''} rute</span>}>
           {!key ? (
             <p className="block-note">Pilih asal dan tujuan. Rute yang ditemukan tampil di sini lengkap dengan bandara transit, jarak tiap penerbangan, dan total jarak.</p>
           ) : q.error ? (
@@ -112,10 +156,23 @@ export default function RoutesPage() {
           ) : q.loading && !d ? (
             <TableSkeleton rows={4} cols={2} />
           ) : d && d.status === 'NO_PATH' ? (
-            <p className="block-note">Tidak ada rute dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{d.destination.code}</span> dalam data historis, bahkan dengan 6 segmen.</p>
+            <div className="block-note">
+              {d.fewestTransit != null ? (
+                <>
+                  <p>Tidak ada rute dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{d.destination.code}</span> dengan {pT === 0 ? 'penerbangan langsung' : `maksimal ${pT} transit`}. Rute tersingkat butuh {d.fewestTransit} transit.</p>
+                  {TRANSITS.includes(d.fewestTransit) && (
+                    <button className="btn" type="button" onClick={() => setParams({ from: String(pf), to: String(pt), by: pBy, transit: String(d.fewestTransit), run: '1' })}>
+                      Tampilkan rute dengan {d.fewestTransit} transit
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p>Tidak ada rute dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{d.destination.code}</span> dalam data historis.</p>
+              )}
+            </div>
           ) : (
-            <div className="strips" role="group" aria-label="Rute ditemukan">
-              {routes.map((r, i) => (
+            <div className="strips scroll" role="group" aria-label={`Rute ditemukan, ${routes.length} rute`} ref={listRef} tabIndex={0}>
+              {routes.slice(0, shown).map((r, i) => (
                 <RouteStrip
                   key={i}
                   route={r}
@@ -124,6 +181,8 @@ export default function RoutesPage() {
                   onCloseTransit={(id) => navigate(`/app/simulasi?${new URLSearchParams({ closed: String(id), from: String(pf), to: String(pt), by: pBy, run: '1' })}`)}
                 />
               ))}
+              {shown < routes.length && <div ref={moreRef} className="strips-more">Memuat rute berikutnya… ({num(shown)} dari {num(routes.length)})</div>}
+              {d?.truncated && shown >= routes.length && <div className="strips-more">Daftar dipotong di {num(routes.length)} rute. Kurangi batas transit untuk daftar lengkap.</div>}
             </div>
           )}
         </Block>
@@ -179,7 +238,7 @@ export default function RoutesPage() {
         </Block>
       </div>
 
-      <RouteList onPick={(f, t) => { setParams({ from: String(f), to: String(t), by: 'hops', k: '5', run: '1' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+      <RouteList onPick={(f, t) => { setParams({ from: String(f), to: String(t), by: 'hops', transit: '2', run: '1' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
     </>
   )
 }

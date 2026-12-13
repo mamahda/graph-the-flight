@@ -53,11 +53,15 @@ export interface Route {
 
 export interface RoutesResult {
   status: 'OK' | 'NO_PATH'
-  query: { from: number; to: number; by: 'hops' | 'distance'; k: number; exclude: number[] }
+  query: { from: number; to: number; by: 'hops' | 'distance'; k?: number; maxTransit?: number; exclude: number[] }
   origin: AirportBrief
   destination: AirportBrief
   routes: Route[]
   found: number
+  /** Hanya pada mode maxTransit */
+  truncated?: boolean
+  byTransit?: { transit: number; count: number }[]
+  fewestTransit?: number | null
   message: string | null
 }
 

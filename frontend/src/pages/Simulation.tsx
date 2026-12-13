@@ -73,6 +73,14 @@ function Single() {
     if (pBy === 'distance') p.by = 'distance'
     setParams(p)
   }
+  const clear = () => {
+    setClosed([])
+    setFrom(null)
+    setTo(null)
+    lastSearch = ''  // jangan pulihkan hasil lama saat kembali ke halaman ini
+    setParams({})
+  }
+  const dirty = closed.length > 0 || from != null || to != null || run
 
   const d = q.data
   const r = d?.reachability
@@ -133,7 +141,10 @@ function Single() {
         </div>
         <div className="field">
           <label>&nbsp;</label>
-          <button className="btn primary" type="submit" disabled={!canRun || q.loading}>Jalankan simulasi</button>
+          <span className="btn-pair">
+            <button className="btn primary" type="submit" disabled={!canRun || q.loading}>Jalankan simulasi</button>
+            <button className="btn" type="button" onClick={clear} disabled={!dirty}>Bersihkan</button>
+          </span>
           <span className="field-error" />
         </div>
       </form>

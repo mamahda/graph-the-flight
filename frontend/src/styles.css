@@ -244,6 +244,7 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .block-body { padding: 16px; }
 .block-body.flush { padding: 0; }
 .block-note { padding: 20px 16px; color: var(--muted); }
+.block-note > p { margin: 0; }
 .sticky { position: sticky; top: 0; align-self: start; }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
@@ -286,6 +287,13 @@ table.data .sub { display: block; font-size: 13px; color: var(--muted); line-hei
 
 /* ---------------------------------------------------------------- route strip */
 .strips { display: flex; flex-direction: column; }
+/* Daftar rute: tinggi kartu tetap (setinggi peta), isinya yang digulir. */
+.strips.scroll { height: 560px; overflow-y: auto; overscroll-behavior: contain; }
+.strips.scroll:focus-visible { outline: 2px solid var(--focus, #4d7ea1); outline-offset: -2px; }
+.strips.scroll .strip:last-child { border-bottom: 1px solid var(--rule); }
+.strips-more { padding: 12px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+.btn-pair { display: inline-flex; gap: 8px; }
+.block-note > p + .btn { margin-top: 12px; }
 .strip { padding: 12px 16px; border-bottom: 1px solid var(--rule); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
 .strip-hit { position: absolute; inset: 0; width: 100%; border: 0; background: none; cursor: pointer; padding: 0; z-index: 0; }
 .strip-hit:focus-visible { outline-offset: -3px; }
@@ -498,6 +506,7 @@ th.num .term-tip, .num .term-tip { left: auto; right: 0; }
   .l-nav .btn { margin-left: auto; }
 }
 @media (max-width: 640px) {
+  .strips.scroll { height: min(560px, 65vh); }
   .landing main { padding: 0 16px; }
   .l-nav { padding: 0 16px; gap: 16px; }
   .l-search { grid-template-columns: 1fr; }

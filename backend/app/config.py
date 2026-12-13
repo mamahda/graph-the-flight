@@ -11,3 +11,5 @@ BASE_GRAPH = "air"
 MAX_HOPS = 6          # batas pencarian F1
 MAX_ALT_HOPS = 4      # batas jalur alternatif F2
 MAX_CLOSED = 5
+MAX_TRANSIT = 3       # batas pilihan transit di halaman Rute
+MAX_ROUTES = 5000     # batas jumlah rute yang dikirim sekaligus

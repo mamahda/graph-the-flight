@@ -73,12 +73,14 @@ def best_path(frm: int, to: int, by: str, closed: list[int]) -> list[int] | None
     return rows[0]["ids"] if rows else None
 
 
-def find_routes(frm: int, to: int, by: str, k: int, closed: list[int]) -> dict:
+def find_routes(frm: int, to: int, by: str, k: int, closed: list[int], max_transit: int | None = None) -> dict:
     validate_pair(frm, to)
     require_airports(*closed)
     if frm in closed or to in closed:
         raise invalid("Bandara asal atau tujuan termasuk bandara yang dikecualikan")
     net = graph.get()
+    if max_transit is not None:
+        return all_routes(net, frm, to, by, max_transit, closed)
     best = best_path(frm, to, by, closed)
     paths: list[list[int]] = []
     if best:
@@ -107,6 +109,36 @@ def find_routes(frm: int, to: int, by: str, k: int, closed: list[int]) -> dict:
         "routes": routes,
         "found": len(routes),
         "message": None if routes else "Tidak ada rute dalam data historis",
+    }
+
+
+def all_routes(net, frm: int, to: int, by: str, max_transit: int, closed: list[int]) -> dict:
+    """Semua rute dengan transit <= max_transit, diurutkan sesuai kriteria."""
+    paths, truncated = net.all_paths(frm, to, max_transit, set(closed), config.MAX_ROUTES)
+    routes = [net.route_detail(p) for p in paths]
+    key = (lambda r: (r["transit"], r["totalKm"])) if by == "hops" else (lambda r: (r["totalKm"], r["transit"]))
+    routes.sort(key=key)
+    for i, r in enumerate(routes):
+        r["rank"] = i + 1
+    fewest = None
+    if not routes:
+        d = net.hops_to(to, set(closed)).get(frm)
+        fewest = d - 1 if d is not None else None
+    by_transit: dict[int, int] = {}
+    for r in routes:
+        by_transit[r["transit"]] = by_transit.get(r["transit"], 0) + 1
+    return {
+        "status": "OK" if routes else "NO_PATH",
+        "query": {"from": frm, "to": to, "by": by, "maxTransit": max_transit, "exclude": closed},
+        "origin": net.brief(frm),
+        "destination": net.brief(to),
+        "routes": routes,
+        "found": len(routes),
+        "truncated": truncated,
+        "byTransit": [{"transit": t, "count": c} for t, c in sorted(by_transit.items())],
+        "fewestTransit": fewest,
+        "message": None if routes else (
+            f"Tidak ada rute dengan transit maksimal {max_transit}" if fewest is not None else "Tidak ada rute dalam data historis"),
     }
 
 

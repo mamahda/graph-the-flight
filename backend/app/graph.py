@@ -73,6 +73,53 @@ class Network:
             "totalKm": round(total, 1),
         }
 
+    # ---------- semua rute dengan batas transit ----------
+    def hops_to(self, to: int, closed: set[int]) -> dict[int, int]:
+        """Jumlah segmen minimum dari tiap bandara ke `to` (BFS mundur, tanpa bandara tertutup)."""
+        dist = {to: 0}
+        q = deque([to])
+        while q:
+            u = q.popleft()
+            for s in self.inn.get(u, ()):
+                if s not in dist and s not in closed:
+                    dist[s] = dist[u] + 1
+                    q.append(s)
+        return dist
+
+    def all_paths(self, frm: int, to: int, max_transit: int, closed: set[int], cap: int) -> tuple[list[list[int]], bool]:
+        """Semua jalur sederhana frm→to dengan transit <= max_transit, dari transit tersedikit.
+        Pencarian dipangkas dengan jarak-hop ke tujuan, jadi hanya cabang yang masih bisa sampai
+        yang ditelusuri. Berhenti bila jumlahnya melewati `cap` (truncated=True)."""
+        max_seg = max_transit + 1
+        dist = self.hops_to(to, closed)
+        if dist.get(frm, max_seg + 1) > max_seg:
+            return [], False
+        found: list[list[int]] = []
+        path = [frm]
+        seen = {frm}
+
+        def dfs(u: int) -> bool:
+            rem = max_seg - (len(path) - 1)
+            for v in self.out.get(u, {}):
+                if v == to:
+                    found.append(path + [to])
+                    if len(found) > cap:
+                        return False
+                    continue
+                if v in seen or v in closed or dist.get(v, rem) > rem - 1:
+                    continue
+                path.append(v)
+                seen.add(v)
+                ok = dfs(v)
+                path.pop()
+                seen.discard(v)
+                if not ok:
+                    return False
+            return True
+
+        complete = dfs(frm)
+        return found[:cap], not complete
+
     # ---------- reachability ----------
     def _reach_from(self, src: int, blocked: set[int]) -> set[int]:
         seen = {src}
