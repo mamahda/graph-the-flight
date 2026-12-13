@@ -25,12 +25,12 @@ export function RouteSearch({ examples = true }: { examples?: boolean }) {
       <form className="rs-form" onSubmit={(e) => { e.preventDefault(); if (from && to) go(from.airportId, to.airportId) }}>
         <div className="rs-field">
           <label>Dari</label>
-          <AirportCombobox ariaLabel="Bandara asal" placeholder="Kota atau kode, mis. Surabaya" value={from?.airportId} onSelect={setFrom} onClear={() => setFrom(null)} exclude={to ? [to.airportId] : []} />
+          <AirportCombobox ariaLabel="Bandara asal" placeholder="Kota atau kode" value={from?.airportId} onSelect={setFrom} onClear={() => setFrom(null)} exclude={to ? [to.airportId] : []} />
         </div>
         <button type="button" className="btn icon rs-swap" aria-label="Tukar asal dan tujuan" onClick={() => { setFrom(to); setTo(from) }}><IconSwap /></button>
         <div className="rs-field">
           <label>Ke</label>
-          <AirportCombobox ariaLabel="Bandara tujuan" placeholder="Kota atau kode, mis. Bangkok" value={to?.airportId} onSelect={setTo} onClear={() => setTo(null)} exclude={from ? [from.airportId] : []} />
+          <AirportCombobox ariaLabel="Bandara tujuan" placeholder="Kota atau kode" value={to?.airportId} onSelect={setTo} onClear={() => setTo(null)} exclude={from ? [from.airportId] : []} />
         </div>
         <button type="submit" className="btn primary rs-go" disabled={!from || !to}>Cari rute</button>
       </form>

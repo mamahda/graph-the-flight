@@ -438,7 +438,7 @@ th.num .term-tip, .num .term-tip { left: auto; right: 0; }
 .l-features { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .l-feature { display: grid; grid-template-rows: auto auto 1fr auto; gap: 12px; height: 100%; padding: 12px 12px 28px; overflow: hidden; border-radius: 16px; background: var(--ground); color: var(--text); transition: background-color 200ms, transform 200ms; }
 .l-feature:hover { text-decoration: none; background: var(--accent-soft); transform: translateY(-2px); }
-.l-feature img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 10px; margin-bottom: 12px; transition: transform 400ms; }
+.l-feature img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; display: block; border-radius: 10px; margin-bottom: 12px; transition: transform 400ms; }
 .l-feature:hover img { transform: scale(1.03); }
 .l-feature h3, .l-feature p, .l-feature-cta { padding: 0 20px; }
 .l-feature h3 { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; }
@@ -516,7 +516,7 @@ th.num .term-tip, .num .term-tip { left: auto; right: 0; }
   .l-stats { grid-template-columns: 1fr 1fr; padding: 28px 24px; }
   .l-cta { padding: 32px 24px; }
   .l-foot { padding: 72px 16px 32px; }
-  .landing .rs-form { padding: 16px; }
+  .landing .rs-form { padding: 16px; grid-template-columns: 1fr; }
   .l-feature h3, .l-feature p, .l-feature-cta { padding: 0 12px; }
 
   .sheet-inner { padding: 16px; }
