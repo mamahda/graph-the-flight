@@ -11,7 +11,7 @@ const EXAMPLES: [number, number][] = [
 ]
 
 /** Form Dari → Ke yang membuka halaman Rute; dipakai di landing dan Dashboard. */
-export function RouteSearch({ examples = true }: { examples?: boolean }) {
+export function RouteSearch({ examples = true, exampleCount = EXAMPLES.length }: { examples?: boolean; exampleCount?: number }) {
   const navigate = useNavigate()
   const { byId } = useNetwork()
   const [from, setFrom] = useState<SearchHit | null>(null)
@@ -37,7 +37,7 @@ export function RouteSearch({ examples = true }: { examples?: boolean }) {
       {examples && EXAMPLES.some(([a, b]) => code(a) && code(b)) && (
         <p className="rs-examples">
           <span>Coba:</span>
-          {EXAMPLES.filter(([a, b]) => code(a) && code(b)).map(([a, b]) => (
+          {EXAMPLES.filter(([a, b]) => code(a) && code(b)).slice(0, exampleCount).map(([a, b]) => (
             <button key={a} type="button" className="chip-btn" onClick={() => go(a, b)}>
               {city(a)} <span className="mono">{code(a)}</span> → {city(b)} <span className="mono">{code(b)}</span>
             </button>
