@@ -148,14 +148,24 @@ export default function Landing() {
         </section>
 
         <section className="l-section l-data" id="data">
-          <h2>Tentang data</h2>
-          <img className="l-data-photo" src="/images/planes-at-ngurah-rai-airport-bali-indonesia.jpg" alt="Pesawat beberapa maskapai parkir di Bandara Ngurah Rai, Bali" width="1200" height="700" loading="lazy" decoding="async" />
-          <p>
-            Rute berasal dari <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a> (lisensi ODbL), rekaman Juni 2014.
-            Data ini menggambarkan jaringan penerbangan saat itu, bukan jadwal hari ini: tidak ada jam terbang, harga, atau ketersediaan kursi.
-            Gunakan untuk memahami pola jaringan, bukan untuk memesan tiket.
-          </p>
-          <p className="small muted">Jarak dihitung sebagai garis lurus di permukaan bumi antara dua bandara. <Link to="/app/data">Selengkapnya tentang data</Link></p>
+          <div>
+            <h2>Tentang data</h2>
+            <img className="l-data-photo" src="/images/planes-at-ngurah-rai-airport-bali-indonesia.jpg" alt="Pesawat beberapa maskapai parkir di Bandara Ngurah Rai, Bali" width="1200" height="700" loading="lazy" decoding="async" />
+          </div>
+          <div>
+            <p>
+              Rute berasal dari <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a>, basis data penerbangan yang terbuka untuk umum.
+              Data ini menggambarkan jaringan penerbangan pada saat itu, bukan jadwal hari ini, jadi gunakan untuk memahami pola jaringan, bukan untuk memesan tiket.
+            </p>
+            <dl className="l-data-facts">
+              <dt>Periode</dt><dd>Rute yang tercatat pada Juni 2014</dd>
+              <dt>Cakupan</dt><dd>{d ? num(d.airports) : '212'} bandara, {d ? num(d.connections) : '1.123'} rute langsung, dan {d ? num(d.airlines) : '73'} maskapai di 11 negara Asia Tenggara</dd>
+              <dt>Tidak termasuk</dt><dd>Jadwal, harga tiket, frekuensi penerbangan, dan ketersediaan kursi</dd>
+              <dt>Jarak</dt><dd>Garis lurus di permukaan bumi antara dua bandara, bukan jalur terbang sebenarnya</dd>
+              <dt>Lisensi</dt><dd>Open Database License (ODbL)</dd>
+            </dl>
+            <p className="small"><Link to="/app/data">Rincian data dan cara angka dihitung →</Link></p>
+          </div>
         </section>
 
         <section className="l-cta">
