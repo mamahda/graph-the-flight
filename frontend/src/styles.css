@@ -344,7 +344,7 @@ button.strip-code:hover { background: var(--surface); }
 .progress > i { display: block; height: 100%; background: var(--accent); transition: width 200ms; }
 .help-list { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; margin: 0; }
 
-/* ---------------------------------------------------------------- route search (landing + ringkasan) */
+/* ---------------------------------------------------------------- route search (landing + dashboard) */
 .rs-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .rs-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .rs-field > label { font-size: 13px; font-weight: 700; color: var(--text); }

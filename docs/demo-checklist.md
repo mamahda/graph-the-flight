@@ -19,7 +19,7 @@ Diuji 2026-12-13 terhadap database `neo4j` lewat http://localhost:8047 (Chromium
 
 | Alur | Hasil |
 |---|---|
-| A: Ringkasan → Detail MNL → Simulasi → simpan skenario | Selesai dalam 1,7–1,9 detik waktu interaksi, tanpa error console |
+| A: Dashboard → Detail MNL → Simulasi → simpan skenario | Selesai dalam 1,7–1,9 detik waktu interaksi, tanpa error console |
 | B: pencarian `/` "surabaya" → Asal → Rute jarak terpendek → klik transit → simulasi | Berjalan, simulasi terisi asal, tujuan, dan bandara ditutup |
 | C: Bandara kritis → Ranking dampak → Hitung 10 kandidat → Buka simulasi → Ketergantungan | Progres "Menghitung n dari 10" tampil; tabel terurut menurun |
 
@@ -44,4 +44,4 @@ Diuji 2026-12-13 terhadap database `neo4j` lewat http://localhost:8047 (Chromium
 | Minimal 1 algoritma graph | Terpenuhi | gds.shortestPath.dijkstra, gds.shortestPath.yens, gds.betweenness, gds.wcc |
 | Aplikasi menampilkan hasil kueri | Terpenuhi | Demo di http://localhost:8047 |
 
-Keluaran query bukti untuk Neo4j Browser: [rsbp-proof.md](rsbp-proof.md). Halaman lain: [Ringkasan](screenshots/00-ringkasan.png), [Detail bandara](screenshots/detail-bandara-mnl.png), [Skenario](screenshots/skenario.png), [Tentang data](screenshots/tentang-data.png), [Landing](screenshots/landing-desktop.png), [Landing mobile](screenshots/landing-mobile.png).
+Keluaran query bukti untuk Neo4j Browser: [rsbp-proof.md](rsbp-proof.md). Halaman lain: [Dashboard](screenshots/00-ringkasan.png), [Detail bandara](screenshots/detail-bandara-mnl.png), [Skenario](screenshots/skenario.png), [Tentang data](screenshots/tentang-data.png), [Landing](screenshots/landing-desktop.png), [Landing mobile](screenshots/landing-mobile.png).

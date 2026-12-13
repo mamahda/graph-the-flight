@@ -10,7 +10,7 @@ const EXAMPLES: [number, number][] = [
   [3940, 3304], // Denpasar -> Kuala Lumpur
 ]
 
-/** Form Dari → Ke yang membuka halaman Rute; dipakai di landing dan Ringkasan. */
+/** Form Dari → Ke yang membuka halaman Rute; dipakai di landing dan Dashboard. */
 export function RouteSearch({ examples = true }: { examples?: boolean }) {
   const navigate = useNavigate()
   const { byId } = useNetwork()

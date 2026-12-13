@@ -34,7 +34,7 @@ const router = createBrowserRouter([
       { path: 'bandara/:airportId', element: <AirportPage /> },
       { path: 'skenario', element: <Scenarios /> },
       { path: 'data', element: <DataPage /> },
-      { path: '*', element: <p>Halaman tidak ditemukan. <a href="/app">Kembali ke Ringkasan</a></p> },
+      { path: '*', element: <p>Halaman tidak ditemukan. <a href="/app">Kembali ke Dashboard</a></p> },
     ],
   },
   // Tautan lama sebelum aplikasi pindah ke /app

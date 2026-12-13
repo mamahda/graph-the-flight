@@ -40,7 +40,7 @@ backend/app/services.py   kueri Q1–Q8 (Cypher + GDS), skenario, statistik
 backend/app/graph.py      salinan jaringan di memori: detail rute, R0/R1 (BFS), isolasi
 backend/app/db.py         driver, timeout 15 s, pemetaan error, projection GDS sementara
 backend/tests/            pytest TC-01..TC-17
-frontend/src/pages/       8 halaman: Ringkasan, Rute, Bandara kritis, Simulasi, Ketergantungan, Detail bandara, Skenario, Tentang data
+frontend/src/pages/       8 halaman: Dashboard, Rute, Bandara kritis, Simulasi, Ketergantungan, Detail bandara, Skenario, Tentang data
 frontend/src/components/  Shell, MapView, RouteStrip, KpiStrip, AirportCombobox, ChipInput, Dialog
 etl/etl.py                ETL OpenFlights -> Neo4j (hasil identik dengan dump), lihat etl/README.md
 docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangkapan layar
@@ -59,7 +59,7 @@ docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangk
 | `GET /impact-ranking?candidates=` | Q8 |
 | `GET /single-airline-routes?country=&airline=&sort=&page=&size=` | Q7 |
 | `GET/POST /scenarios` · `DELETE /scenarios/{id}` | skenario (satu-satunya penulisan ke DB) |
-| `GET /health` · `GET /stats` · `GET /summary` | operasional, Tentang data, Ringkasan |
+| `GET /health` · `GET /stats` · `GET /summary` | operasional, Tentang data, Dashboard |
 
 Semua response membawa `meta.dataset`; error berbentuk `{"error": {"code", "message", "details"}}` dengan kode INVALID_PARAM, SAME_AIRPORT, AIRPORT_NOT_FOUND, DB_UNAVAILABLE, GDS_UNAVAILABLE, QUERY_TIMEOUT.
 
@@ -68,7 +68,7 @@ Semua response membawa `meta.dataset`; error berbentuk `{"error": {"code", "mess
 - **R0/R1** dihitung dengan BFS di backend pada salinan FLIES_TO. Query `MATCH SHORTEST` untuk semua pasangan tidak selesai dalam 20 detik. Definisinya tetap sama; versi Cypher ada di `docs/cypher-q1-q8.md`.
 - **Basemap**: CARTO Positron kini mewajibkan API key, jadi defaultnya Esri World Light Gray Canvas (tanpa key, gaya pucat serupa). CARTO bisa dipakai lewat `VITE_TILE_URL`.
 - **Cakupan data** adalah Asia Tenggara (11 negara, 212 bandara), bukan hanya Indonesia.
-- Endpoint tambahan `/summary` dan `/airports/{id}` untuk halaman Ringkasan dan Detail bandara.
+- Endpoint tambahan `/summary` dan `/airports/{id}` untuk halaman Dashboard dan Detail bandara.
 
 ## Atribusi
 

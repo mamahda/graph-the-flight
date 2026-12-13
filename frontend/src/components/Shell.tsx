@@ -7,7 +7,7 @@ import { Dialog } from './Controls'
 import { IconDep, IconHelp, IconHub, IconMenu, IconRoute, IconScenario, IconSim, IconSummary, Mark } from './Icons'
 
 const NAV = [
-  { to: '/app', label: 'Ringkasan', icon: IconSummary, end: true },
+  { to: '/app', label: 'Dashboard', icon: IconSummary, end: true },
   { to: '/app/rute', label: 'Rute', icon: IconRoute },
   { to: '/app/kritis', label: 'Bandara kritis', icon: IconHub },
   { to: '/app/simulasi', label: 'Simulasi', icon: IconSim },
@@ -133,7 +133,7 @@ export function Shell() {
       {help && (
         <Dialog title="Cara pakai" onClose={() => setHelp(false)} actions={<button className="btn primary" onClick={() => setHelp(false)}>Mengerti</button>}>
           <ol className="help-list">
-            <li>Ringkasan: lihat bandara transit terpenting, klik barisnya untuk membuka profil bandara.</li>
+            <li>Dashboard: lihat bandara transit terpenting, klik barisnya untuk membuka profil bandara.</li>
             <li>Klik "Simulasikan penutupan", isi asal dan tujuan bila perlu, lalu "Jalankan simulasi".</li>
             <li>Baca angka Konektivitas hilang dan route strip sebelum/sesudah; simpan sebagai skenario.</li>
             <li>Tekan <span className="mono">/</span> untuk mencari bandara dari halaman mana pun.</li>

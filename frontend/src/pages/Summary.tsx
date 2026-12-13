@@ -21,7 +21,7 @@ export default function Summary() {
   return (
     <>
       <PageHead
-        title="Ringkasan"
+        title="Dashboard"
         finding={
           d ? (
             <>
@@ -34,7 +34,7 @@ export default function Summary() {
       />
       <Block title="Mau terbang ke mana?" className="search-block"><RouteSearch /></Block>
       {q.error && !d ? (
-        <Block><BlockError error={q.error} what="Ringkasan" onRetry={q.reload} lastOk={q.at} /></Block>
+        <Block><BlockError error={q.error} what="Dashboard" onRetry={q.reload} lastOk={q.at} /></Block>
       ) : (
         <>
           <KpiStrip
