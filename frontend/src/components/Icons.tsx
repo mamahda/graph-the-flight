@@ -4,7 +4,6 @@ export const IconSummary = () => (<svg {...P}><rect x="2" y="2" width="5" height
 export const IconRoute = () => (<svg {...P}><circle cx="3.5" cy="12" r="1.5" /><circle cx="12.5" cy="4" r="1.5" /><path d="M5 12h4a2.5 2.5 0 0 0 0-5H7a2.5 2.5 0 0 1 0-5h4" /></svg>)
 export const IconHub = () => (<svg {...P}><circle cx="8" cy="8" r="2" /><circle cx="2.5" cy="3" r="1" /><circle cx="13.5" cy="3" r="1" /><circle cx="2.5" cy="13" r="1" /><circle cx="13.5" cy="13" r="1" /><path d="M6.5 6.6 3.2 3.7M9.5 6.6l3.3-2.9M6.5 9.4l-3.3 2.9M9.5 9.4l3.3 2.9" /></svg>)
 export const IconSim = () => (<svg {...P}><circle cx="8" cy="8" r="5.5" /><path d="m5.5 5.5 5 5M10.5 5.5l-5 5" /></svg>)
-export const IconDep = () => (<svg {...P}><path d="M2 12h12M4 12V7M8 12V4M12 12V9" /></svg>)
 export const IconScenario = () => (<svg {...P}><path d="M3 2.5h7l3 3v8H3z" /><path d="M10 2.5v3h3M5.5 8.5h5M5.5 11h3" /></svg>)
 export const IconData = () => (<svg {...P}><ellipse cx="8" cy="3.5" rx="5" ry="1.8" /><path d="M3 3.5v9c0 1 2.2 1.8 5 1.8s5-.8 5-1.8v-9M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8" /></svg>)
 export const IconSearch = () => (<svg {...P}><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>)

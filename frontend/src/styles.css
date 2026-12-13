@@ -163,6 +163,10 @@ h1, h2, h3, p { margin: 0; }
 .stamp { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--warning); margin-top: 6px; }
 .page-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 .breadcrumb { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.finding-line { color: var(--muted); font-size: 16px; line-height: 24px; }
+.finding-line b { color: var(--text); font-weight: 600; }
+.list-filter { height: 32px; width: 240px; }
+.list-controls { padding: 12px 16px; border-bottom: 1px solid var(--rule); }
 
 /* ---------------------------------------------------------------- controls */
 .btn {
@@ -423,7 +427,7 @@ th.num .term-tip, .num .term-tip { left: auto; right: 0; }
 .l-finding .l-actions { margin-top: 0; }
 .l-actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
 .l-section { padding: 160px 0 0; }
-.l-features { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.l-features { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .l-feature { display: grid; grid-template-rows: auto auto 1fr auto; gap: 12px; height: 100%; padding: 12px 12px 28px; overflow: hidden; border-radius: 16px; background: var(--ground); color: var(--text); transition: background-color 200ms, transform 200ms; }
 .l-feature:hover { text-decoration: none; background: var(--accent-soft); transform: translateY(-2px); }
 .l-feature img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 10px; margin-bottom: 12px; transition: transform 400ms; }
@@ -488,6 +492,8 @@ th.num .term-tip, .num .term-tip { left: auto; right: 0; }
   .l-section, .l-finding, .l-cta { margin-top: 0; padding-top: 112px; }
   .l-cta { margin-top: 112px; padding-top: 40px; }
   .l-steps { grid-template-columns: 1fr; gap: 24px; }
+  .l-features { grid-template-columns: 1fr 1fr; }
+  .l-features li:last-child { grid-column: 1 / -1; }
   .l-nav nav { display: none; }
   .l-nav .btn { margin-left: auto; }
 }

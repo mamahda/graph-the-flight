@@ -40,7 +40,7 @@ backend/app/services.py   kueri Q1–Q8 (Cypher + GDS), skenario, statistik
 backend/app/graph.py      salinan jaringan di memori: detail rute, R0/R1 (BFS), isolasi
 backend/app/db.py         driver, timeout 15 s, pemetaan error, projection GDS sementara
 backend/tests/            pytest TC-01..TC-17
-frontend/src/pages/       8 halaman: Dashboard, Rute, Bandara kritis, Simulasi, Ketergantungan, Detail bandara, Skenario, Tentang data
+frontend/src/pages/       7 halaman: Dashboard, Rute, Bandara, Simulasi, Detail bandara, Skenario, Tentang data
 frontend/src/components/  Shell, MapView, RouteStrip, KpiStrip, AirportCombobox, ChipInput, Dialog
 etl/etl.py                ETL OpenFlights -> Neo4j (hasil identik dengan dump), lihat etl/README.md
 docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangkapan layar

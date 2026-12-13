@@ -13,7 +13,6 @@ const PHOTO_CREDITS = [
   { title: 'Soekarno-Hatta Airport aerial view', by: 'Gunawan Kartapranata', license: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/w/index.php?curid=44842703' },
   { title: 'Changi Airport Terminal 3', by: 'RoB', license: 'CC BY-SA 3.0', page: 'https://commons.wikimedia.org/w/index.php?curid=7850309' },
   { title: 'Suvarnabhumi Airport, Hall, Bangkok', by: 'Vyacheslav Argenberg', license: 'CC BY 4.0', page: 'https://commons.wikimedia.org/w/index.php?curid=100019848' },
-  { title: 'Lao Airlines ATR 72-500 at Suvarnabhumi', by: 'Aero Icarus', license: 'CC BY-SA 2.0', page: 'https://commons.wikimedia.org/w/index.php?curid=26713931' },
   { title: 'Planes at Ngurah Rai Airport, Bali', by: 'BxHxTxCx', license: 'CC BY-SA 2.0', page: 'https://commons.wikimedia.org/w/index.php?curid=51711122' },
 ]
 
@@ -31,7 +30,7 @@ const FEATURES = [
     text: 'Bandara mana yang paling sering jadi tempat transit di kawasan ini? Lihat peringkatnya dan seberapa besar perannya.',
     img: 'changi-airport-terminal-3.jpg',
     alt: 'Aula Terminal 3 Bandara Changi, Singapura',
-    to: '/app/kritis',
+    to: '/app/bandara?view=kritis',
     cta: 'Lihat peringkat',
   },
   {
@@ -41,14 +40,6 @@ const FEATURES = [
     alt: 'Aula keberangkatan Bandara Suvarnabhumi, Bangkok',
     to: '/app/simulasi',
     cta: 'Coba simulasi',
-  },
-  {
-    title: 'Rute yang bergantung satu maskapai',
-    text: 'Temukan rute langsung yang hanya dilayani satu maskapai: rute ini paling mudah hilang bila maskapainya berhenti terbang.',
-    img: 'lao-airlines-atr-72-500-rdpl-34173.jpg',
-    alt: 'Pesawat Lao Airlines mendarat di Suvarnabhumi, Bangkok',
-    to: '/app/ketergantungan',
-    cta: 'Lihat daftarnya',
   },
 ]
 

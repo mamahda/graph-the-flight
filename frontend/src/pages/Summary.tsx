@@ -51,7 +51,7 @@ export default function Summary() {
             <Block title="Peta jaringan" flush className="map-col">
               <MapView marked={items.map((i) => i.airportId)} />
             </Block>
-            <Block title="Bandara transit terpenting" actions={<Link to="/app/kritis" className="small">Lihat semua</Link>} flush>
+            <Block title="Bandara transit terpenting" actions={<Link to="/app/bandara?view=kritis" className="small">Lihat semua</Link>} flush>
               {q.loading && !d ? <TableSkeleton rows={5} cols={3} /> : !d?.gds ? (
                 <p className="block-note">Peringkat bandara sedang tidak tersedia. Coba lagi nanti; pencarian rute dan simulasi tetap bisa dipakai.</p>
               ) : (
@@ -71,7 +71,7 @@ export default function Summary() {
             </Block>
           </div>
           <div className="grid-half">
-            <Block title="Rute yang hanya dilayani satu maskapai" actions={<Link to="/app/ketergantungan" className="small">Lihat semua</Link>} flush>
+            <Block title="Rute yang hanya dilayani satu maskapai" actions={<Link to="/app/rute?list=satu" className="small">Lihat semua</Link>} flush>
               {q.loading && !d ? <TableSkeleton rows={5} cols={2} /> : (
                 <div className="strips">
                   {d?.fragileRoutes.map((r) => (

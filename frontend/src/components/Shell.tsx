@@ -4,14 +4,13 @@ import { useToast } from '../lib/state'
 import type { Health } from '../lib/types'
 import { AirportCombobox, type ComboHandle } from './AirportCombobox'
 import { Dialog } from './Controls'
-import { IconDep, IconHelp, IconHub, IconMenu, IconRoute, IconScenario, IconSim, IconSummary, Mark } from './Icons'
+import { IconHelp, IconHub, IconMenu, IconRoute, IconScenario, IconSim, IconSummary, Mark } from './Icons'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: IconSummary, end: true },
   { to: '/app/rute', label: 'Rute', icon: IconRoute },
-  { to: '/app/kritis', label: 'Bandara kritis', icon: IconHub },
+  { to: '/app/bandara', label: 'Bandara', icon: IconHub },
   { to: '/app/simulasi', label: 'Simulasi', icon: IconSim },
-  { to: '/app/ketergantungan', label: 'Ketergantungan', icon: IconDep },
   { to: '/app/skenario', label: 'Skenario', icon: IconScenario },
 ]
 
@@ -125,7 +124,7 @@ export function Shell() {
       {explain && (
         <Dialog title={health?.neo4j ? 'Sebagian fitur belum tersedia' : 'Data tidak bisa dimuat'} onClose={() => setExplain(false)} actions={<button className="btn primary" onClick={() => setExplain(false)}>Tutup</button>}>
           {health?.neo4j ? (
-            <p>Peringkat bandara dan analisis kelompok jaringan sedang tidak tersedia. Pencarian rute, simulasi, dan daftar ketergantungan maskapai tetap bisa dipakai.</p>
+            <p>Peringkat bandara dan analisis kelompok jaringan sedang tidak tersedia. Pencarian rute dan simulasi tetap bisa dipakai.</p>
           ) : (
             <p>Server data sedang tidak bisa dihubungi, jadi peta dan angka belum bisa ditampilkan. Kami memeriksa ulang otomatis setiap 30 detik; Anda tidak perlu memuat ulang halaman.</p>
           )}

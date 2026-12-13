@@ -32,7 +32,7 @@ export default function AirportPage() {
   return (
     <>
       <PageHead
-        crumb={<><Link to="/app/kritis">Bandara</Link> / <span className="mono">{a?.code ?? '…'}</span></>}
+        crumb={<><Link to="/app/bandara">Bandara</Link> / <span className="mono">{a?.code ?? '…'}</span></>}
         title={a ? <><span className="mono">{a.code}</span> · {a.name}</> : <Skel w={320} h={22} />}
         finding={a ? <>{[a.city, a.country].filter(Boolean).join(', ')} · {num(a.outDegree)} tujuan langsung, {num(d!.airlines.length)} maskapai tercatat berangkat dari sini{d!.betweennessRank ? <> · <span className="pill">Peringkat transit {d!.betweennessRank}</span></> : ''}</> : null}
         actions={a && (

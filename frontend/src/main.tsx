@@ -6,9 +6,8 @@ import { Shell } from './components/Shell'
 import { NetworkProvider, ToastProvider } from './lib/state'
 import Summary from './pages/Summary'
 import RoutesPage from './pages/Routes'
-import Critical from './pages/Critical'
+import Airports from './pages/Airports'
 import Simulation from './pages/Simulation'
-import Dependency from './pages/Dependency'
 import AirportPage from './pages/Airport'
 import Scenarios from './pages/Scenarios'
 import DataPage from './pages/Data'
@@ -27,10 +26,11 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Summary /> },
       { path: 'rute', element: <RoutesPage /> },
-      { path: 'kritis', element: <Critical /> },
+      { path: 'bandara', element: <Airports /> },
+      { path: 'kritis', element: <Navigate to="/app/bandara?view=kritis" replace /> },
+      { path: 'ketergantungan', element: <Navigate to="/app/rute?list=satu" replace /> },
       { path: 'simulasi', element: <Simulation tab="single" /> },
       { path: 'simulasi/ranking', element: <Simulation tab="ranking" /> },
-      { path: 'ketergantungan', element: <Dependency /> },
       { path: 'bandara/:airportId', element: <AirportPage /> },
       { path: 'skenario', element: <Scenarios /> },
       { path: 'data', element: <DataPage /> },
