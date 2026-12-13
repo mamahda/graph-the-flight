@@ -70,7 +70,7 @@ export function Shell() {
   return (
     <div className="shell">
       <aside className={'sidebar' + (menuOpen ? ' open' : '')} aria-label="Navigasi utama">
-        <Link to="/" className="brand"><Mark /><span className="brand-name">AirRoute Resilience</span></Link>
+        <Link to="/" className="brand"><Mark /><span className="brand-name">Graph the Flight</span></Link>
         <nav className="nav">
           {NAV.map(({ to, label, icon: I, end }) => (
             <NavLink key={to} to={to} end={end}><I />{label}</NavLink>

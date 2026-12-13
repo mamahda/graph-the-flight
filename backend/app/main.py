@@ -23,7 +23,7 @@ async def lifespan(_: FastAPI):
     db.close()
 
 
-app = FastAPI(title="AirRoute Resilience API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Graph the Flight API", version="1.0.0", lifespan=lifespan)
 app.add_exception_handler(ApiError, api_error_handler)
 app.add_exception_handler(RequestValidationError, validation_handler)
 

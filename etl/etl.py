@@ -1,4 +1,4 @@
-"""ETL OpenFlights -> Neo4j untuk AirRoute Resilience.
+"""ETL OpenFlights -> Neo4j untuk Graph the Flight.
 
 Membangun graph Asia Tenggara dari file OpenFlights (snapshot rute Juni 2014):
 Airport, City, Country, Region, Airline, AircraftType, RouteRecord, dan relasi

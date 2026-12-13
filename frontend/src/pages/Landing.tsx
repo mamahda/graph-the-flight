@@ -46,8 +46,8 @@ export default function Landing() {
   const [sim, setSim] = useState<SimulationResult | null>(null)
 
   useEffect(() => {
-    document.title = 'AirRoute Resilience: rute penerbangan Asia Tenggara'
-    return () => { document.title = 'AirRoute Resilience' }
+    document.title = 'Graph the Flight: rute penerbangan Asia Tenggara'
+    return () => { document.title = 'Graph the Flight' }
   }, [])
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export default function Landing() {
   return (
     <div className="landing">
       <header className="l-nav">
-        <Link to="/" className="brand"><Mark /><span className="brand-name">AirRoute Resilience</span></Link>
+        <Link to="/" className="brand"><Mark /><span className="brand-name">Graph the Flight</span></Link>
         <nav aria-label="Bagian halaman">
           <a href="#fitur">Fitur</a>
           <a href="#cara">Cara pakai</a>
@@ -76,7 +76,7 @@ export default function Landing() {
             <p className="l-eyebrow">Jaringan penerbangan Asia Tenggara</p>
             <h1>Kalau satu bandara tutup, ke mana Anda masih bisa terbang?</h1>
             <p className="l-lead">
-              AirRoute Resilience memetakan {d ? num(d.connections) : '1.123'} rute langsung antara {d ? num(d.airports) : '212'} bandara di 11 negara.
+              Graph the Flight memetakan {d ? num(d.connections) : '1.123'} rute langsung antara {d ? num(d.airports) : '212'} bandara di 11 negara.
               Cari rute transit, kenali bandara yang paling penting, dan lihat apa yang terjadi saat sebuah bandara berhenti beroperasi.
             </p>
 
@@ -155,7 +155,7 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="l-foot small muted">AirRoute Resilience · Data rute OpenFlights (ODbL), Juni 2014</footer>
+      <footer className="l-foot small muted">Graph the Flight · Data rute OpenFlights (ODbL), Juni 2014</footer>
     </div>
   )
 }

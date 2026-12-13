@@ -87,7 +87,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .brand { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px; color: var(--text); }
 .shell .brand { color: #fff; }
-.shell .brand svg rect { fill: #4d7ea1; }
+.shell .brand svg path { fill: #4d7ea1; }
 .brand:hover { text-decoration: none; }
 .brand-name { font-weight: 700; font-size: 15px; }
 .scope {
