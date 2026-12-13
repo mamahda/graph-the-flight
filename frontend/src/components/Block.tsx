@@ -34,10 +34,10 @@ export const Skel = ({ w = 48, h }: { w?: number | string; h?: number }) => <spa
 export const Dash = () => <span className="dash" aria-label="tidak ada nilai" />
 
 const CAUSE: Record<string, string> = {
-  DB_UNAVAILABLE: 'Neo4j tidak terhubung',
-  NETWORK: 'Backend tidak bisa dihubungi',
-  GDS_UNAVAILABLE: 'Plugin Graph Data Science tidak terpasang',
-  QUERY_TIMEOUT: 'Query melebihi batas waktu 15 detik',
+  DB_UNAVAILABLE: 'Server data sedang tidak tersedia',
+  NETWORK: 'Server tidak bisa dihubungi',
+  GDS_UNAVAILABLE: 'Layanan analisis jaringan sedang tidak tersedia',
+  QUERY_TIMEOUT: 'Perhitungan terlalu lama. Coba lagi sebentar lagi',
 }
 
 /** Error di dalam blok yang gagal, bukan banner layar penuh. */
@@ -45,7 +45,7 @@ export function BlockError({ error, what, onRetry, lastOk }: { error: ApiError; 
   if (error.code === 'GDS_UNAVAILABLE') {
     return (
       <div className="error-box">
-        <p>{what} butuh plugin Graph Data Science. Pasang dari tab Plugins di Neo4j Desktop, lalu muat ulang.</p>
+        <p>{what} sedang tidak tersedia karena layanan analisis jaringan belum aktif. Fitur lain tetap bisa dipakai.</p>
         {onRetry && <button className="link-btn" onClick={onRetry}>Coba lagi</button>}
       </div>
     )

@@ -41,10 +41,10 @@ interface Props {
 }
 
 const PRIMARY = '#2b5a7c'
-const SECOND = '#4d7ea1'
-const NET = '#7ba7ba'
-const NEG = '#c4242a'
-const GREY = '#8a949c'
+const SECOND = '#5a8cb1'
+const NET = '#8fb6d4'
+const NEG = '#b3261e'
+const GREY = '#7f93a3'
 
 // Basemap pucat. CARTO Positron kini butuh API key; set VITE_TILE_URL (+ VITE_TILE_ATTRIBUTION)
 // untuk memakainya. Default: Esri World Light Gray Canvas (tanpa key) dengan label redup.
@@ -103,7 +103,7 @@ function FitBounds({ points, focus }: { points: [number, number][]; focus: [numb
 
 const closedIcon = L.divIcon({
   className: '',
-  html: '<div style="width:18px;height:18px;border-radius:50%;border:2px solid #c4242a;background:#fff;display:flex;align-items:center;justify-content:center;color:#c4242a;font-weight:700;font-size:13px;line-height:1;font-family:IBM Plex Sans,sans-serif">×</div>',
+  html: '<div style="width:18px;height:18px;border-radius:50%;border:2px solid #b3261e;background:#fff;display:flex;align-items:center;justify-content:center;color:#b3261e;font-weight:700;font-size:13px;line-height:1;font-family:IBM Plex Sans,sans-serif">×</div>',
   iconSize: [18, 18],
   iconAnchor: [9, 9],
 })
@@ -170,7 +170,7 @@ export function MapView({ height = 'normal', airportIds, edges = 'all', routes =
     main: { color: PRIMARY, weight: 3, opacity: 1 },
     after: { color: PRIMARY, weight: 3, opacity: 1 },
     focus: { color: PRIMARY, weight: 3, opacity: 1 },
-    alt: { color: '#7d8b94', weight: 2, opacity: 0.95 },
+    alt: { color: '#7f93a3', weight: 2, opacity: 0.95 },
     before: { color: GREY, weight: 2, opacity: 0.9, dashArray: '6 6' },
   }
 
@@ -179,7 +179,7 @@ export function MapView({ height = 'normal', airportIds, edges = 'all', routes =
       <div className={cls} style={{ height: h }} aria-busy={!netError} aria-label={label}>
         {netError && (
           <div className="error-box" role="alert">
-            <p>Peta tidak bisa dimuat. {netError.code === 'DB_UNAVAILABLE' ? 'Neo4j tidak terhubung' : netError.message}.</p>
+            <p>Peta tidak bisa dimuat. {netError.code === 'DB_UNAVAILABLE' ? 'Server data sedang tidak tersedia' : netError.message}.</p>
             <button className="link-btn" onClick={reloadNet}>Coba lagi</button>
           </div>
         )}

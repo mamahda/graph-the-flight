@@ -4,50 +4,60 @@ import { num } from '../lib/format'
 import { useQuery } from '../lib/state'
 import type { Stats } from '../lib/types'
 
-const MAIN = ['Airport', 'City', 'Country', 'Region', 'Airline', 'AircraftType', 'RouteRecord', 'DisruptionScenario']
+// Nama yang dimengerti pengguna untuk isi database; label lain (hierarki internal) tidak ditampilkan.
+const CONTENTS: [kind: 'label' | 'rel', key: string, name: string][] = [
+  ['label', 'Airport', 'Bandara'],
+  ['label', 'City', 'Kota'],
+  ['label', 'Country', 'Negara'],
+  ['label', 'Airline', 'Maskapai'],
+  ['label', 'AircraftType', 'Jenis pesawat'],
+  ['rel', 'FLIES_TO', 'Koneksi langsung antar bandara'],
+  ['label', 'RouteRecord', 'Rute per maskapai'],
+  ['label', 'DisruptionScenario', 'Skenario tersimpan'],
+]
 
 export default function DataPage() {
   const q = useQuery<Stats>('stats', () => api<Stats>('/stats'))
   const s = q.data
+  const count = (kind: 'label' | 'rel', key: string) =>
+    kind === 'label' ? s?.labels.find((l) => l.label === key)?.count : s?.relationships.find((r) => r.type === key)?.count
+  const rows = CONTENTS.map(([kind, key, name]) => ({ name, value: count(kind, key) })).filter((r) => r.value != null)
+
   return (
     <>
-      <PageHead title="Tentang data" finding={s ? <><b>{num(s.totalNodes)}</b> node, <b>{num(s.totalRelationships)}</b> relasi, <b>{s.labels.length}</b> label, dan <b>{s.propertyKeys.length}</b> property key di database Neo4j.</> : 'Data apa yang dipakai aplikasi ini, dan apa batasannya?'} />
-      {q.error ? <Block><BlockError error={q.error} what="Statistik database" onRetry={q.reload} lastOk={q.at} /></Block> : (
-        <>
-          <div className="grid-half">
-            <Block title="Jumlah node per label" flush>
-              {!s ? <TableSkeleton rows={8} cols={2} /> : (
-                <table className="data">
-                  <thead><tr><th>Label</th><th>Jenis</th><th className="num">Node</th></tr></thead>
-                  <tbody>{s.labels.map((l) => <tr key={l.label}><td className="mono">{l.label}</td><td className="small muted">{MAIN.includes(l.label) ? 'utama' : 'hierarki'}</td><td className="num">{num(l.count)}</td></tr>)}</tbody>
-                </table>
-              )}
-            </Block>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <Block title="Jumlah relasi per tipe" flush>
-                {!s ? <TableSkeleton rows={8} cols={2} /> : (
-                  <table className="data">
-                    <thead><tr><th>Tipe</th><th className="num">Relasi</th></tr></thead>
-                    <tbody>{s.relationships.map((r) => <tr key={r.type}><td className="mono">{r.type}</td><td className="num">{num(r.count)}</td></tr>)}</tbody>
-                  </table>
-                )}
-              </Block>
-              <Block title="Property key">
-                {s ? <p className="mono small" style={{ lineHeight: '22px' }}>{s.propertyKeys.join(', ')}</p> : <TableSkeleton rows={2} cols={1} />}
-              </Block>
-            </div>
-          </div>
-          <Block title="Sumber dan batasan">
-            <dl className="kv">
-              <dt>Sumber</dt><dd><a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a>: airports.dat, airlines.dat, routes.dat, planes.dat, countries.dat</dd>
-              <dt>Lisensi</dt><dd>Open Database License (ODbL)</dd>
-              <dt>Snapshot</dt><dd>Rute Juni 2014; dump Neo4j graphtheflight-2026-12-13</dd>
-              <dt>Cakupan</dt><dd>Asia Tenggara, 11 negara</dd>
-              <dt>Batasan</dt><dd>Data historis. Bukan jadwal, harga, frekuensi, atau kapasitas. distanceKm adalah jarak great-circle Haversine; airlineCount adalah jumlah maskapai tercatat.</dd>
-            </dl>
-          </Block>
-        </>
-      )}
+      <PageHead
+        title="Tentang data"
+        finding="Graph the Flight memakai rekaman rute penerbangan Juni 2014 untuk 11 negara Asia Tenggara. Data ini cocok untuk memahami pola jaringan, bukan untuk memesan tiket."
+      />
+      <div className="grid-half">
+        <Block title="Isi data" flush>
+          {q.error ? <BlockError error={q.error} what="Ringkasan isi data" onRetry={q.reload} lastOk={q.at} />
+            : !s ? <TableSkeleton rows={7} cols={2} />
+            : (
+              <table className="data">
+                <thead><tr><th>Jenis</th><th className="num">Jumlah</th></tr></thead>
+                <tbody>{rows.map((r) => <tr key={r.name}><td>{r.name}</td><td className="num">{num(r.value)}</td></tr>)}</tbody>
+              </table>
+            )}
+        </Block>
+        <Block title="Cara angka dihitung">
+          <dl className="kv">
+            <dt>Jarak</dt><dd>Garis lurus di permukaan bumi antara dua bandara, bukan jalur terbang sebenarnya.</dd>
+            <dt>Skor transit</dt><dd>Seberapa sering sebuah bandara berada di rute terpendek antara bandara-bandara lain. Makin tinggi, makin penting perannya sebagai tempat transit.</dd>
+            <dt>Konektivitas hilang</dt><dd>Persentase pasangan bandara yang tadinya bisa saling dicapai, langsung atau lewat transit, tetapi terputus setelah bandara tertentu ditutup.</dd>
+            <dt>Rute satu maskapai</dt><dd>Koneksi langsung yang hanya tercatat dilayani satu maskapai.</dd>
+          </dl>
+        </Block>
+      </div>
+      <Block title="Sumber dan batasan">
+        <dl className="kv">
+          <dt>Sumber</dt><dd><a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a>, basis data bandara, maskapai, dan rute yang terbuka untuk umum</dd>
+          <dt>Lisensi</dt><dd>Open Database License (ODbL)</dd>
+          <dt>Periode</dt><dd>Rute yang tercatat pada Juni 2014</dd>
+          <dt>Cakupan</dt><dd>Brunei, Filipina, Indonesia, Kamboja, Laos, Malaysia, Myanmar, Singapura, Thailand, Timor-Leste, dan Vietnam</dd>
+          <dt>Batasan</dt><dd>Tidak ada jadwal, harga, frekuensi, atau kapasitas kursi. Rute yang dibuka atau ditutup setelah 2014 tidak tercermin.</dd>
+        </dl>
+      </Block>
     </>
   )
 }

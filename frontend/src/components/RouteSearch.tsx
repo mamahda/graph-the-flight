@@ -34,7 +34,7 @@ export function RouteSearch({ examples = true }: { examples?: boolean }) {
         </div>
         <button type="submit" className="btn primary rs-go" disabled={!from || !to}>Cari rute</button>
       </form>
-      {examples && (
+      {examples && EXAMPLES.some(([a, b]) => code(a) && code(b)) && (
         <p className="rs-examples">
           <span>Coba:</span>
           {EXAMPLES.filter(([a, b]) => code(a) && code(b)).map(([a, b]) => (

@@ -174,8 +174,8 @@ function Single() {
             )}
           </Block>
           <Block title="Bandara terisolasi" flush actions={iso.length > 6 && <button className="link-btn small" onClick={() => setAllIso((v) => !v)}>{allIso ? 'Ringkas' : 'Lihat semua'}</button>}>
-            {!d ? (q.loading ? <TableSkeleton rows={3} cols={3} /> : <p className="block-note">Bandara terbuka yang kehilangan semua relasi masuk dan keluar tampil di sini.</p>)
-              : iso.length === 0 ? <p className="block-note">0 bandara terisolasi.</p>
+            {!d ? (q.loading ? <TableSkeleton rows={3} cols={3} /> : <p className="block-note">Bandara yang masih buka tetapi kehilangan semua penerbangannya akan tampil di sini.</p>)
+              : iso.length === 0 ? <p className="block-note">Tidak ada bandara yang terisolasi. Semua bandara yang masih buka tetap punya penerbangan.</p>
               : (
                 <table className="data">
                   <thead><tr><th>Kode</th><th>Bandara</th><th>Kota</th></tr></thead>
@@ -258,7 +258,7 @@ function SaveDialog({ result, from, to, onClose, onSaved }: { result: Simulation
   )
 }
 
-/* ------------------------------------------------------------------ ranking dampak (Q8) */
+/* ------------------------------------------------------------------ ranking dampak */
 function Ranking() {
   const navigate = useNavigate()
   const cached = cacheGet<ImpactResult>('impact')

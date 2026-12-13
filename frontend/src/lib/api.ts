@@ -18,7 +18,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { 'content-type': 'application/json', ...(init?.headers || {}) },
     })
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Backend tidak bisa dihubungi')
+    throw new ApiError(0, 'NETWORK', 'Server tidak bisa dihubungi')
   }
   let body: any = null
   try {
@@ -29,7 +29,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const e = body?.error
     if (e) throw new ApiError(res.status, e.code, e.message)
-    if (res.status === 502 || res.status === 504) throw new ApiError(res.status, 'NETWORK', 'Backend tidak bisa dihubungi')
+    if (res.status === 502 || res.status === 504) throw new ApiError(res.status, 'NETWORK', 'Server tidak bisa dihubungi')
     throw new ApiError(res.status, 'HTTP_' + res.status, `Permintaan gagal (HTTP ${res.status})`)
   }
   return (body?.data ?? body) as T

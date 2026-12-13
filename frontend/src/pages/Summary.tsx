@@ -43,17 +43,17 @@ export default function Summary() {
               { label: 'Bandara', value: d && num(d.airports) },
               { label: 'Koneksi langsung', value: d && num(d.connections) },
               { label: 'Maskapai tercatat', value: d && num(d.airlines) },
-              { label: <Term tip={TIPS.groups}>Kelompok jaringan</Term>, value: d?.components != null ? num(d.components) : undefined, sub: d && !d.gds ? 'Butuh GDS' : undefined },
+              { label: <Term tip={TIPS.groups}>Kelompok jaringan</Term>, value: d?.components != null ? num(d.components) : undefined, sub: d && !d.gds ? 'Belum tersedia' : undefined },
               { label: <Term tip={TIPS.single}>Rute satu maskapai</Term>, value: d && num(d.singleAirline), sub: d && pct((100 * d.singleAirline) / d.connections) + ' dari koneksi langsung' },
             ]}
           />
           <div className="grid-2-1">
             <Block title="Peta jaringan" flush className="map-col">
-              <MapView fit={hub ? undefined : undefined} marked={items.map((i) => i.airportId)} />
+              <MapView marked={items.map((i) => i.airportId)} />
             </Block>
             <Block title="Bandara transit terpenting" actions={<Link to="/app/kritis" className="small">Lihat semua</Link>} flush>
               {q.loading && !d ? <TableSkeleton rows={5} cols={3} /> : !d?.gds ? (
-                <p className="block-note">Ranking butuh plugin Graph Data Science. Pasang dari tab Plugins di Neo4j Desktop, lalu muat ulang.</p>
+                <p className="block-note">Peringkat bandara sedang tidak tersedia. Coba lagi nanti; pencarian rute dan simulasi tetap bisa dipakai.</p>
               ) : (
                 <table className="data">
                   <thead><tr><th>#</th><th>Bandara</th><th className="num"><Term tip={TIPS.transit}>Skor transit</Term></th></tr></thead>

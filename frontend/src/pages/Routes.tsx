@@ -105,7 +105,7 @@ export default function RoutesPage() {
       <div className="grid-1-2">
         <Block title="Rute ditemukan" flush>
           {!key ? (
-            <p className="block-note">Hasil rute tampil di sini sebagai route strip: kode bandara, km per segmen, transit, dan total km.</p>
+            <p className="block-note">Pilih asal dan tujuan. Rute yang ditemukan tampil di sini lengkap dengan bandara transit, jarak tiap penerbangan, dan total jarak.</p>
           ) : q.error ? (
             <BlockError error={q.error} what="Rute" onRetry={q.reload} lastOk={q.at} />
           ) : q.loading && !d ? (

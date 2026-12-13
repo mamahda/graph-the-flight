@@ -66,7 +66,7 @@ export default function Scenarios() {
             }}>Hapus skenario</button>
           </>}
         >
-          <p>Hapus skenario <b>{confirm.name}</b>? Relasi AFFECTS ke bandara ikut terhapus; data bandara dan rute tidak berubah.</p>
+          <p>Hapus skenario <b>{confirm.name}</b>? Data bandara dan rute tidak ikut berubah.</p>
           {err && <p className="small neg" role="alert">{err}</p>}
         </Dialog>
       )}

@@ -23,7 +23,7 @@ function useHealth() {
       fetch('/api/health')
         .then((r) => r.json())
         .then((j) => alive && setH(j))
-        .catch(() => alive && setH({ status: 'down', neo4j: false, gds: null, error: { code: 'NETWORK', message: 'Backend tidak bisa dihubungi' } }))
+        .catch(() => alive && setH({ status: 'down', neo4j: false, gds: null, error: { code: 'NETWORK', message: 'Server tidak bisa dihubungi' } }))
     tick()
     const t = window.setInterval(tick, 30000)
     return () => { alive = false; window.clearInterval(t) }
@@ -81,7 +81,7 @@ export function Shell() {
             <span className="small">Data rute Juni 2014</span>
             <span className="small muted">Asia Tenggara · 11 negara · <NavLink to="/app/data" className="foot-link">Tentang data</NavLink></span>
           </div>
-          <button className="status" title={health?.gds ? `Neo4j terhubung · GDS ${health.gds}` : undefined} onClick={() => !ok && setExplain(true)} aria-live="polite">
+          <button className="status" onClick={() => !ok && setExplain(true)} aria-live="polite">
             <span className={'dot ' + (health ? (ok ? 'ok' : 'bad') : '')} />
             {!health ? 'Memeriksa data…' : ok ? 'Data siap' : health.neo4j ? 'Sebagian fitur tidak tersedia' : 'Data tidak bisa dimuat'}
           </button>
@@ -117,25 +117,26 @@ export function Shell() {
           <Outlet />
         </div>
         <footer className="sheet-foot">
-          Data rute: <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a> (ODbL), snapshot Juni 2014 · Peta: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, basemap Esri World Light Gray
+          <span>Graph the Flight · Rute penerbangan Juni 2014, bukan jadwal terkini</span>
+          <span>Data rute <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a> (ODbL) · Peta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, Esri</span>
         </footer>
       </main>
 
       {explain && (
-        <Dialog title={health?.neo4j ? 'GDS tidak terpasang' : 'Neo4j tidak terhubung'} onClose={() => setExplain(false)} actions={<button className="btn primary" onClick={() => setExplain(false)}>Tutup</button>}>
+        <Dialog title={health?.neo4j ? 'Sebagian fitur belum tersedia' : 'Data tidak bisa dimuat'} onClose={() => setExplain(false)} actions={<button className="btn primary" onClick={() => setExplain(false)}>Tutup</button>}>
           {health?.neo4j ? (
-            <p>Plugin Graph Data Science belum aktif. Pasang dari tab Plugins di Neo4j Desktop lalu restart DBMS. Fitur Cypher murni (rute transit, ketergantungan) tetap berjalan.</p>
+            <p>Peringkat bandara dan analisis kelompok jaringan sedang tidak tersedia. Pencarian rute, simulasi, dan daftar ketergantungan maskapai tetap bisa dipakai.</p>
           ) : (
-            <p>Backend tidak bisa menjangkau Neo4j. Pastikan DBMS di Neo4j Desktop sudah di-start dan listen di 0.0.0.0:7687. Status diperiksa ulang setiap 30 detik.</p>
+            <p>Server data sedang tidak bisa dihubungi, jadi peta dan angka belum bisa ditampilkan. Kami memeriksa ulang otomatis setiap 30 detik; Anda tidak perlu memuat ulang halaman.</p>
           )}
         </Dialog>
       )}
       {help && (
         <Dialog title="Cara pakai" onClose={() => setHelp(false)} actions={<button className="btn primary" onClick={() => setHelp(false)}>Mengerti</button>}>
           <ol className="help-list">
-            <li>Dashboard: lihat bandara transit terpenting, klik barisnya untuk membuka profil bandara.</li>
-            <li>Klik "Simulasikan penutupan", isi asal dan tujuan bila perlu, lalu "Jalankan simulasi".</li>
-            <li>Baca angka Konektivitas hilang dan route strip sebelum/sesudah; simpan sebagai skenario.</li>
+            <li>Cari rute: pilih kota asal dan tujuan, lalu bandingkan rute menurut jumlah transit atau jarak.</li>
+            <li>Di Dashboard, klik bandara transit mana pun untuk membuka profilnya.</li>
+            <li>Tutup satu sampai lima bandara di Simulasi untuk melihat kota yang terputus dan rute penggantinya. Hasilnya bisa disimpan sebagai skenario.</li>
             <li>Tekan <span className="mono">/</span> untuk mencari bandara dari halaman mana pun.</li>
           </ol>
         </Dialog>
