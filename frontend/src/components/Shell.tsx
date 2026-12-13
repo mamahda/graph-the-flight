@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useToast } from '../lib/state'
+import type { Health } from '../lib/types'
+import { AirportCombobox, type ComboHandle } from './AirportCombobox'
+import { Dialog } from './Controls'
+import { IconDep, IconHelp, IconHub, IconMenu, IconRoute, IconScenario, IconSim, IconSummary, Mark } from './Icons'
+
+const NAV = [
+  { to: '/app', label: 'Ringkasan', icon: IconSummary, end: true },
+  { to: '/app/rute', label: 'Rute', icon: IconRoute },
+  { to: '/app/kritis', label: 'Bandara kritis', icon: IconHub },
+  { to: '/app/simulasi', label: 'Simulasi', icon: IconSim },
+  { to: '/app/ketergantungan', label: 'Ketergantungan', icon: IconDep },
+  { to: '/app/skenario', label: 'Skenario', icon: IconScenario },
+]
+
+function useHealth() {
+  const [h, setH] = useState<Health | null>(null)
+  useEffect(() => {
+    let alive = true
+    const tick = () =>
+      fetch('/api/health')
+        .then((r) => r.json())
+        .then((j) => alive && setH(j))
+        .catch(() => alive && setH({ status: 'down', neo4j: false, gds: null, error: { code: 'NETWORK', message: 'Backend tidak bisa dihubungi' } }))
+    tick()
+    const t = window.setInterval(tick, 30000)
+    return () => { alive = false; window.clearInterval(t) }
+  }, [])
+  return h
+}
+
+export function Shell() {
+  const health = useHealth()
+  const [explain, setExplain] = useState(false)
+  const [help, setHelp] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const search = useRef<ComboHandle>(null)
+  const navigate = useNavigate()
+  const loc = useLocation()
+  const { toast } = useToast()
+
+  useEffect(() => setMenuOpen(false), [loc.pathname])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) {
+        e.preventDefault()
+        search.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const ok = health?.status === 'ok'
+  const setParam = (path: string, key: string, id: number) => {
+    const onPage = loc.pathname === path
+    const p = new URLSearchParams(onPage ? loc.search : '')
+    if (key === 'closed') {
+      const list = (p.get('closed') || '').split(',').filter(Boolean)
+      if (!list.includes(String(id)) && list.length < 5) list.push(String(id))
+      p.set('closed', list.join(','))
+    } else p.set(key, String(id))
+    navigate(`${path}?${p.toString()}`)
+  }
+  const routeTarget = loc.pathname === '/app/simulasi' ? '/app/simulasi' : '/app/rute'
+
+  return (
+    <div className="shell">
+      <aside className={'sidebar' + (menuOpen ? ' open' : '')} aria-label="Navigasi utama">
+        <Link to="/" className="brand"><Mark /><span className="brand-name">AirRoute Resilience</span></Link>
+        <nav className="nav">
+          {NAV.map(({ to, label, icon: I, end }) => (
+            <NavLink key={to} to={to} end={end}><I />{label}</NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <div className="scope">
+            <span className="small">Data rute Juni 2014</span>
+            <span className="small muted">Asia Tenggara · 11 negara · <NavLink to="/app/data" className="foot-link">Tentang data</NavLink></span>
+          </div>
+          <button className="status" title={health?.gds ? `Neo4j terhubung · GDS ${health.gds}` : undefined} onClick={() => !ok && setExplain(true)} aria-live="polite">
+            <span className={'dot ' + (health ? (ok ? 'ok' : 'bad') : '')} />
+            {!health ? 'Memeriksa data…' : ok ? 'Data siap' : health.neo4j ? 'Sebagian fitur tidak tersedia' : 'Data tidak bisa dimuat'}
+          </button>
+        </div>
+      </aside>
+
+      <header className="topbar">
+        <button className="btn icon menu-btn" aria-label="Buka menu" onClick={() => setMenuOpen((o) => !o)}><IconMenu /></button>
+        <div className="search">
+          <AirportCombobox
+            ref={search}
+            ariaLabel="Cari bandara"
+            placeholder="Cari bandara atau kota"
+            clearOnSelect
+            onSelect={(h) => navigate(`/app/bandara/${h.airportId}`)}
+            renderActions={(h, close) => (
+              <>
+                <button className="mini-btn" onClick={() => { close(); setParam(routeTarget, 'from', h.airportId) }}>Asal</button>
+                <button className="mini-btn" onClick={() => { close(); setParam(routeTarget, 'to', h.airportId) }}>Tujuan</button>
+                <button className="mini-btn" onClick={() => { close(); setParam('/app/simulasi', 'closed', h.airportId) }}>Tutup</button>
+              </>
+            )}
+          />
+          <kbd className="kbd" aria-hidden>/</kbd>
+        </div>
+        <div className="topbar-right">
+          <button className="link-btn" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }} onClick={() => setHelp(true)}><IconHelp /> Bantuan</button>
+        </div>
+      </header>
+
+      <main className="sheet" id="main">
+        <div className="sheet-inner">
+          <Outlet />
+        </div>
+        <footer className="sheet-foot">
+          Data rute: <a href="https://openflights.org/data.html" target="_blank" rel="noreferrer">OpenFlights</a> (ODbL), snapshot Juni 2014 · Peta: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, basemap Esri World Light Gray
+        </footer>
+      </main>
+
+      {explain && (
+        <Dialog title={health?.neo4j ? 'GDS tidak terpasang' : 'Neo4j tidak terhubung'} onClose={() => setExplain(false)} actions={<button className="btn primary" onClick={() => setExplain(false)}>Tutup</button>}>
+          {health?.neo4j ? (
+            <p>Plugin Graph Data Science belum aktif. Pasang dari tab Plugins di Neo4j Desktop lalu restart DBMS. Fitur Cypher murni (rute transit, ketergantungan) tetap berjalan.</p>
+          ) : (
+            <p>Backend tidak bisa menjangkau Neo4j. Pastikan DBMS di Neo4j Desktop sudah di-start dan listen di 0.0.0.0:7687. Status diperiksa ulang setiap 30 detik.</p>
+          )}
+        </Dialog>
+      )}
+      {help && (
+        <Dialog title="Cara pakai" onClose={() => setHelp(false)} actions={<button className="btn primary" onClick={() => setHelp(false)}>Mengerti</button>}>
+          <ol className="help-list">
+            <li>Ringkasan: lihat bandara transit terpenting, klik barisnya untuk membuka profil bandara.</li>
+            <li>Klik "Simulasikan penutupan", isi asal dan tujuan bila perlu, lalu "Jalankan simulasi".</li>
+            <li>Baca angka Konektivitas hilang dan route strip sebelum/sesudah; simpan sebagai skenario.</li>
+            <li>Tekan <span className="mono">/</span> untuk mencari bandara dari halaman mana pun.</li>
+          </ol>
+        </Dialog>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          {toast.text}
+          {toast.link && <Link to={toast.link.to}>{toast.link.label}</Link>}
+        </div>
+      )}
+    </div>
+  )
+}

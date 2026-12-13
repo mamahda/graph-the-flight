@@ -1,0 +1,540 @@
+"""Logika kueri Q1–Q8. Semua Cypher berparameter; hasil dirapikan untuk React."""
+import threading
+from datetime import datetime, timezone
+
+from . import config, db, graph
+from .errors import ApiError, invalid
+
+# ---------------------------------------------------------------- validasi
+
+
+def require_airports(*ids: int | None) -> None:
+    net = graph.get()
+    for i in ids:
+        if i is not None and i not in net.airports:
+            raise ApiError(404, "AIRPORT_NOT_FOUND", f"Bandara dengan airportId {i} tidak ada di database", {"airportId": i})
+
+
+def validate_pair(frm: int, to: int) -> None:
+    if frm == to:
+        raise ApiError(400, "SAME_AIRPORT", "Asal dan tujuan tidak boleh sama")
+    require_airports(frm, to)
+
+
+# ---------------------------------------------------------------- Q1 / Q2
+
+# Q1 transit minimum: semua jalur terpendek (jumlah segmen), seri diputus jarak terkecil.
+Q1_HOPS = """
+MATCH (a:Airport {airportId: $from}), (b:Airport {airportId: $to})
+MATCH p = ALL SHORTEST (a) (()-[:FLIES_TO]->(x:Airport) WHERE NOT x.airportId IN $closed){1,6} (b)
+WITH p, reduce(d = 0.0, r IN relationships(p) | d + r.distanceKm) AS km
+RETURN [n IN nodes(p) | n.airportId] AS ids, length(p) - 1 AS transit, round(km, 1) AS totalKm
+ORDER BY totalKm LIMIT 1
+"""
+
+# Q1 jarak minimum: GDS Dijkstra pada projection (dengan atau tanpa bandara tertutup).
+Q1_DIJKSTRA = """
+MATCH (a:Airport {airportId: $from}), (b:Airport {airportId: $to})
+CALL gds.shortestPath.dijkstra.stream($graph, {
+  sourceNode: a, targetNode: b, relationshipWeightProperty: 'distanceKm'
+})
+YIELD nodeIds, totalCost
+RETURN [n IN gds.util.asNodes(nodeIds) | n.airportId] AS ids, totalCost
+"""
+
+# Q2 top-K jalur sederhana berdasar transit lalu jarak (maks 4 segmen, tanpa bandara berulang).
+Q2_SIMPLE = """
+MATCH (a:Airport {airportId: $from}), (b:Airport {airportId: $to})
+MATCH p = (a) (()-[:FLIES_TO]->(x:Airport) WHERE NOT x.airportId IN $closed){1,4} (b)
+WHERE all(n IN nodes(p) WHERE single(m IN nodes(p) WHERE m = n))
+WITH p, reduce(d = 0.0, r IN relationships(p) | d + r.distanceKm) AS km
+RETURN [n IN nodes(p) | n.airportId] AS ids, length(p) - 1 AS transit, round(km, 1) AS totalKm
+ORDER BY transit, totalKm LIMIT $k
+"""
+
+# Q2 k-shortest berbobot jarak: GDS Yen's.
+Q2_YENS = """
+MATCH (a:Airport {airportId: $from}), (b:Airport {airportId: $to})
+CALL gds.shortestPath.yens.stream($graph, {
+  sourceNode: a, targetNode: b, k: $k, relationshipWeightProperty: 'distanceKm'
+})
+YIELD index, nodeIds, totalCost
+RETURN [n IN gds.util.asNodes(nodeIds) | n.airportId] AS ids, totalCost
+ORDER BY index
+"""
+
+
+def best_path(frm: int, to: int, by: str, closed: list[int]) -> list[int] | None:
+    if by == "hops":
+        rows = db.run(Q1_HOPS, **{"from": frm, "to": to, "closed": closed})
+        return rows[0]["ids"] if rows else None
+    with db.projection(closed) as g:
+        rows = db.run(Q1_DIJKSTRA, graph=g, **{"from": frm, "to": to})
+    return rows[0]["ids"] if rows else None
+
+
+def find_routes(frm: int, to: int, by: str, k: int, closed: list[int]) -> dict:
+    validate_pair(frm, to)
+    require_airports(*closed)
+    if frm in closed or to in closed:
+        raise invalid("Bandara asal atau tujuan termasuk bandara yang dikecualikan")
+    net = graph.get()
+    best = best_path(frm, to, by, closed)
+    paths: list[list[int]] = []
+    if best:
+        paths.append(best)
+        if k > 1:
+            if by == "hops":
+                alts = [r["ids"] for r in db.run(Q2_SIMPLE, k=k + 1, **{"from": frm, "to": to, "closed": closed})]
+            else:
+                with db.projection(closed) as g:
+                    alts = [r["ids"] for r in db.run(Q2_YENS, graph=g, k=min(k * 2, 20), **{"from": frm, "to": to})]
+                alts = [p for p in alts if len(p) - 1 <= config.MAX_ALT_HOPS]
+            for p in alts:
+                if p not in paths:
+                    paths.append(p)
+                if len(paths) >= k:
+                    break
+    routes = [net.route_detail(p) for p in paths]
+    for i, r in enumerate(routes):
+        r["rank"] = i + 1
+    status = "OK" if routes else "NO_PATH"
+    return {
+        "status": status,
+        "query": {"from": frm, "to": to, "by": by, "k": k, "exclude": closed},
+        "origin": net.brief(frm),
+        "destination": net.brief(to),
+        "routes": routes,
+        "found": len(routes),
+        "message": None if routes else "Tidak ada rute dalam data historis",
+    }
+
+
+# ---------------------------------------------------------------- Q6
+
+Q6_TRANSIT = """
+MATCH (a:Airport {airportId: $from})-[:FLIES_TO]->(t:Airport)-[:FLIES_TO]->(b:Airport {airportId: $to})
+MATCH (t)-[:FLIES_TO]->(d:Airport)
+WITH t, count(DISTINCT d) AS onward
+OPTIONAL MATCH (t)-[:LOCATED_IN]->(c:City)
+RETURN t.airportId AS airportId, CASE WHEN t.iata <> '' THEN t.iata ELSE t.icao END AS code,
+       t.name AS name, c.name AS city, onward
+ORDER BY onward DESC, code LIMIT 10
+"""
+
+
+def transit_hubs(frm: int, to: int) -> dict:
+    validate_pair(frm, to)
+    return {"items": db.run(Q6_TRANSIT, **{"from": frm, "to": to})}
+
+
+# ---------------------------------------------------------------- Q3
+
+Q3_BETWEENNESS = """
+CALL gds.betweenness.stream($graph)
+YIELD nodeId, score
+RETURN gds.util.asNode(nodeId).airportId AS airportId, score
+ORDER BY score DESC
+"""
+
+_critical_cache: dict | None = None
+_critical_lock = threading.Lock()
+
+
+def critical_all(refresh: bool = False) -> dict:
+    global _critical_cache
+    with _critical_lock:
+        if _critical_cache is None or refresh:
+            db.ensure_base_graph(force=refresh)
+            rows = db.run(Q3_BETWEENNESS, graph=config.BASE_GRAPH)
+            top = rows[0]["score"] if rows and rows[0]["score"] else 1.0
+            net = graph.get()
+            items = []
+            for i, r in enumerate(rows):
+                a = net.airports[r["airportId"]]
+                items.append({
+                    **net.brief(r["airportId"]),
+                    "rank": i + 1,
+                    "score": round(r["score"], 2),
+                    "normalized": round(r["score"] / top, 4) if top else 0.0,
+                    "outDegree": a["outDegree"],
+                    "inDegree": a["inDegree"],
+                })
+            _critical_cache = {"computedAt": datetime.now(timezone.utc).isoformat(), "items": items}
+        return _critical_cache
+
+
+def critical(top: int, country: str | None, refresh: bool = False) -> dict:
+    data = critical_all(refresh)
+    items = data["items"]
+    if country:
+        items = [i for i in items if (i["country"] or "").lower() == country.lower()]
+    return {"computedAt": data["computedAt"], "total": len(data["items"]), "items": items[:top]}
+
+
+def betweenness_rank(aid: int) -> int | None:
+    try:
+        for i in critical_all()["items"]:
+            if i["airportId"] == aid:
+                return i["rank"]
+    except ApiError:
+        return None
+    return None
+
+
+# ---------------------------------------------------------------- Q4 / Q5
+
+Q5_WCC = """
+CALL gds.wcc.stream($graph)
+YIELD componentId
+WITH componentId, count(*) AS size
+RETURN count(*) AS components, max(size) AS largest, sum(size) AS nodes
+"""
+
+
+def wcc(graph_name: str) -> dict:
+    r = db.run(Q5_WCC, graph=graph_name)[0]
+    nodes = r["nodes"] or 0
+    return {
+        "components": r["components"],
+        "largest": r["largest"] or 0,
+        "largestPct": round(100 * (r["largest"] or 0) / nodes, 1) if nodes else None,
+        "airports": nodes,
+    }
+
+
+_wcc_normal: dict | None = None
+
+
+def wcc_normal() -> dict:
+    global _wcc_normal
+    if _wcc_normal is None:
+        db.ensure_base_graph()
+        _wcc_normal = wcc(config.BASE_GRAPH)
+    return _wcc_normal
+
+
+def loss_pct(r0: int, r1: int) -> float | None:
+    return None if r0 == 0 else round(100 * (r0 - r1) / r0, 2)
+
+
+def _route_compare(frm: int, to: int, by: str, closed: list[int]) -> dict:
+    net = graph.get()
+    base = {"origin": net.brief(frm), "destination": net.brief(to), "before": None, "after": None, "delta": None}
+    if frm in closed or to in closed:
+        base["status"] = "ORIGIN_CLOSED" if frm in closed else "DESTINATION_CLOSED"
+        base["message"] = "Asal ditutup" if frm in closed else "Tujuan ditutup"
+        before = best_path(frm, to, by, [])
+        base["before"] = net.route_detail(before) if before else None
+        return base
+    before = best_path(frm, to, by, [])
+    if before is None:
+        return {**base, "status": "NO_PATH_BEFORE", "message": "Tidak ada rute dalam data historis"}
+    base["before"] = net.route_detail(before)
+    if not set(before) & set(closed):
+        base["after"] = base["before"]
+        base["status"] = "UNAFFECTED"
+        base["message"] = "Rute tidak terdampak"
+        base["delta"] = {"transit": 0, "km": 0.0}
+        return base
+    after = best_path(frm, to, by, closed)
+    if after is None:
+        base["status"] = "NO_PATH"
+        base["message"] = "Terputus"
+        return base
+    base["after"] = net.route_detail(after)
+    base["status"] = "REROUTED"
+    base["message"] = "Rute dialihkan"
+    base["delta"] = {
+        "transit": base["after"]["transit"] - base["before"]["transit"],
+        "km": round(base["after"]["totalKm"] - base["before"]["totalKm"], 1),
+    }
+    return base
+
+
+def simulate(closed: list[int], frm: int | None, to: int | None, by: str = "hops") -> dict:
+    if not 1 <= len(closed) <= config.MAX_CLOSED:
+        raise invalid(f"Jumlah bandara ditutup harus 1–{config.MAX_CLOSED}")
+    closed = list(dict.fromkeys(closed))
+    require_airports(*closed, frm, to)
+    if (frm is None) != (to is None):
+        raise invalid("Asal dan tujuan harus diisi berdua atau dikosongkan berdua")
+    if frm is not None and frm == to:
+        raise ApiError(400, "SAME_AIRPORT", "Asal dan tujuan tidak boleh sama")
+    net = graph.get()
+    cs = set(closed)
+    r0, r1 = net.reachability(cs)
+    before = wcc_normal()
+    with db.projection(closed) as g:
+        after = wcc(g)
+    iso = net.isolated(cs)
+    return {
+        "closed": [net.brief(c) for c in closed],
+        "reachability": {"R0": r0, "R1": r1, "lostPairs": r0 - r1, "lossPct": loss_pct(r0, r1)},
+        "components": {"before": before, "after": after},
+        "isolated": [net.brief(i) for i in sorted(iso, key=net.code)],
+        "route": _route_compare(frm, to, by, closed) if frm is not None else None,
+        "computedAt": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+# ---------------------------------------------------------------- Q8
+
+_impact_cache: dict[int, dict] = {}
+_impact_time: dict[int, str] = {}
+
+
+def impact_for(aid: int) -> dict:
+    if aid not in _impact_cache:
+        require_airports(aid)
+        net = graph.get()
+        r0, r1 = net.reachability({aid})
+        with db.projection([aid]) as g:
+            comp = wcc(g)
+        _impact_cache[aid] = {
+            **net.brief(aid),
+            "R0": r0, "R1": r1, "lossPct": loss_pct(r0, r1),
+            "isolated": len(net.isolated({aid})),
+            "componentsAfter": comp["components"],
+        }
+        _impact_time[aid] = datetime.now(timezone.utc).isoformat()
+    return _impact_cache[aid]
+
+
+def impact_ranking(candidates: list[int] | None) -> dict:
+    crit = critical_all()["items"]
+    scores = {i["airportId"]: i for i in crit}
+    if not candidates:
+        candidates = [i["airportId"] for i in crit[:10]]
+    rows = []
+    for c in candidates:
+        row = dict(impact_for(c))
+        row["betweenness"] = scores.get(c, {}).get("score")
+        row["betweennessRank"] = scores.get(c, {}).get("rank")
+        rows.append(row)
+    rows.sort(key=lambda r: (r["lossPct"] is None, -(r["lossPct"] or 0)))
+    for i, r in enumerate(rows):
+        r["rank"] = i + 1
+    times = [_impact_time[c] for c in candidates if c in _impact_time]
+    return {"computedAt": max(times) if times else None, "items": rows}
+
+
+def cached_impact(aid: int) -> dict | None:
+    return _impact_cache.get(aid)
+
+
+# ---------------------------------------------------------------- Q7
+
+Q7_SINGLE = """
+MATCH (a:Airport)-[f:FLIES_TO]->(b:Airport) WHERE f.airlineCount = 1
+MATCH (al:Airline)-[:LISTS_ROUTE]->(r:RouteRecord)-[:DEPARTS_FROM]->(a), (r)-[:ARRIVES_AT]->(b)
+OPTIONAL MATCH (a)-[:LOCATED_IN]->(ca:City)-[:IN_COUNTRY]->(c:Country)
+OPTIONAL MATCH (b)-[:LOCATED_IN]->(cb:City)
+WITH a, b, f, al, ca, cb, c
+WHERE ($country IS NULL OR c.name = $country)
+  AND ($airline IS NULL OR al.airlineId = $airline)
+RETURN DISTINCT a.airportId AS fromId, CASE WHEN a.iata <> '' THEN a.iata ELSE a.icao END AS fromCode, ca.name AS fromCity,
+       b.airportId AS toId, CASE WHEN b.iata <> '' THEN b.iata ELSE b.icao END AS toCode, cb.name AS toCity,
+       al.airlineId AS airlineId, CASE WHEN al.iata <> '' THEN al.iata ELSE al.icao END AS airlineCode, al.name AS airline,
+       round(f.distanceKm, 1) AS distanceKm, c.name AS country
+"""
+
+Q7_TOTAL = """
+MATCH (a:Airport)-[f:FLIES_TO]->(:Airport)
+OPTIONAL MATCH (a)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(c:Country)
+WITH f, c WHERE $country IS NULL OR c.name = $country
+RETURN count(f) AS total
+"""
+
+
+def single_airline_routes(country: str | None, airline: int | None, sort: str, page: int, size: int) -> dict:
+    rows = db.run(Q7_SINGLE, country=country, airline=airline)
+    if sort == "asal":
+        rows.sort(key=lambda r: (r["fromCode"], r["toCode"]))
+    else:
+        rows.sort(key=lambda r: -(r["distanceKm"] or 0))
+    total_direct = db.run(Q7_TOTAL, country=country)[0]["total"]
+    by_airline: dict[int, dict] = {}
+    for r in rows:
+        x = by_airline.setdefault(r["airlineId"], {"airlineId": r["airlineId"], "code": r["airlineCode"], "name": r["airline"], "routes": 0})
+        x["routes"] += 1
+    top_airlines = sorted(by_airline.values(), key=lambda x: -x["routes"])
+    start = (page - 1) * size
+    return {
+        "total": len(rows),
+        "directTotal": total_direct,
+        "pct": round(100 * len(rows) / total_direct, 1) if total_direct else None,
+        "page": page, "size": size,
+        "items": rows[start:start + size],
+        "airlines": top_airlines,
+    }
+
+
+# ---------------------------------------------------------------- scenarios
+
+
+def list_scenarios() -> list[dict]:
+    rows = db.run("""
+        MATCH (s:DisruptionScenario)
+        OPTIONAL MATCH (s)-[:AFFECTS]->(a:Airport)
+        WITH s, collect({airportId: a.airportId, code: CASE WHEN a.iata <> '' THEN a.iata ELSE a.icao END}) AS closed
+        RETURN s.scenarioId AS scenarioId, s.name AS name, s.severity AS severity, s.description AS description,
+               s.lossPct AS lossPct, toString(s.createdAt) AS createdAt, s.fromId AS fromId, s.toId AS toId,
+               [c IN closed WHERE c.airportId IS NOT NULL] AS closed
+        ORDER BY coalesce(s.lossPct, -1) DESC, createdAt DESC
+    """)
+    return rows
+
+
+def create_scenario(name: str, severity: str, description: str | None, closed: list[int], frm: int | None, to: int | None) -> dict:
+    if not 1 <= len(closed) <= config.MAX_CLOSED:
+        raise invalid(f"Jumlah bandara ditutup harus 1–{config.MAX_CLOSED}")
+    require_airports(*closed, frm, to)
+    r0, r1 = graph.get().reachability(set(closed))
+    rows = db.write("""
+        OPTIONAL MATCH (x:DisruptionScenario)
+        WITH coalesce(max(toInteger(substring(x.scenarioId, 2))), 0) + 1 AS n
+        CREATE (s:DisruptionScenario:AirportDisruption:AirportClosure {
+          scenarioId: 'S-' + right('00' + toString(n), 3),
+          name: $name, severity: $severity, description: $description,
+          lossPct: $lossPct, fromId: $from, toId: $to, createdAt: datetime()
+        })
+        WITH s
+        UNWIND $closed AS cid
+        MATCH (a:Airport {airportId: cid})
+        MERGE (s)-[:AFFECTS]->(a)
+        RETURN DISTINCT s.scenarioId AS scenarioId
+    """, name=name, severity=severity, description=description, lossPct=loss_pct(r0, r1),
+        closed=closed, **{"from": frm, "to": to})
+    sid = rows[0]["scenarioId"]
+    return next(s for s in list_scenarios() if s["scenarioId"] == sid)
+
+
+def delete_scenario(sid: str) -> None:
+    rows = db.write("MATCH (s:DisruptionScenario {scenarioId: $id}) DETACH DELETE s RETURN count(*) AS n", id=sid)
+    if not rows or rows[0]["n"] == 0:
+        raise ApiError(404, "SCENARIO_NOT_FOUND", f"Skenario {sid} tidak ada")
+
+
+# ---------------------------------------------------------------- stats / search / detail
+
+_stats_cache: dict | None = None
+
+
+def stats() -> dict:
+    global _stats_cache
+    if _stats_cache is None:
+        labels = db.run("""
+            CALL db.labels() YIELD label
+            CALL (label) { MATCH (n) WHERE label IN labels(n) RETURN count(n) AS count }
+            RETURN label, count ORDER BY count DESC
+        """)
+        rels = db.run("""
+            CALL db.relationshipTypes() YIELD relationshipType AS type
+            CALL (type) { MATCH ()-[r]->() WHERE type(r) = type RETURN count(r) AS count }
+            RETURN type, count ORDER BY count DESC
+        """)
+        keys = [r["propertyKey"] for r in db.run("CALL db.propertyKeys() YIELD propertyKey RETURN propertyKey")]
+        totals = db.run("MATCH (n) WITH count(n) AS totalNodes MATCH ()-[r]->() RETURN totalNodes, count(r) AS totalRelationships")[0]
+        _stats_cache = {"labels": labels, "relationships": rels, "propertyKeys": keys, **totals}
+    return _stats_cache
+
+
+def reset_stats() -> None:
+    global _stats_cache
+    _stats_cache = None
+
+
+SEARCH = """
+MATCH (a:Airport)
+OPTIONAL MATCH (a)-[:LOCATED_IN]->(c:City)
+OPTIONAL MATCH (c)-[:IN_COUNTRY]->(co:Country)
+WITH a, c, co, toLower($q) AS q
+WHERE toLower(a.iata) = q OR toLower(a.icao) = q OR toLower(a.name) CONTAINS q
+   OR toLower(c.name) CONTAINS q OR toLower(a.iata) STARTS WITH q OR toLower(a.icao) STARTS WITH q
+RETURN a.airportId AS airportId, CASE WHEN a.iata <> '' THEN a.iata ELSE a.icao END AS code,
+       a.iata AS iata, a.icao AS icao, a.name AS name, c.name AS city, co.name AS country,
+       CASE WHEN toLower(a.iata) = q OR toLower(a.icao) = q THEN 0
+            WHEN toLower(c.name) STARTS WITH q THEN 1 ELSE 2 END AS score
+ORDER BY score, code LIMIT 20
+"""
+
+
+def search_airports(q: str) -> list[dict]:
+    rows = db.run(SEARCH, q=q.strip())
+    for r in rows:
+        r.pop("score", None)
+    return rows
+
+
+AIRPORT_AIRLINES = """
+MATCH (al:Airline)-[:LISTS_ROUTE]->(r:RouteRecord)-[:DEPARTS_FROM]->(:Airport {airportId: $id})
+RETURN al.airlineId AS airlineId, CASE WHEN al.iata <> '' THEN al.iata ELSE al.icao END AS code,
+       al.name AS name, al.active AS active, count(r) AS routes
+ORDER BY routes DESC, name
+"""
+
+
+def airport_detail(aid: int) -> dict:
+    require_airports(aid)
+    net = graph.get()
+    a = net.airports[aid]
+    outs = [
+        {**net.brief(t), "distanceKm": e["distanceKm"], "airlineCount": e["airlineCount"]}
+        for t, e in sorted(net.out.get(aid, {}).items(), key=lambda kv: kv[1]["distanceKm"])
+    ]
+    ins = [net.brief(s) for s in sorted(net.inn.get(aid, set()), key=net.code)]
+    airlines = db.run(AIRPORT_AIRLINES, id=aid)
+    return {
+        "airport": {**net.brief(aid), "altitude": a["altitude"], "timezone": a["timezone"],
+                    "outDegree": a["outDegree"], "inDegree": a["inDegree"]},
+        "betweennessRank": betweenness_rank(aid),
+        "outgoing": outs,
+        "incoming": ins,
+        "airlines": airlines,
+        "impact": cached_impact(aid),
+    }
+
+
+def network() -> dict:
+    net = graph.get()
+    return {
+        "airports": [{**net.brief(a), "outDegree": x["outDegree"], "inDegree": x["inDegree"]} for a, x in net.airports.items()],
+        "edges": [{"source": e["source"], "target": e["target"], "distanceKm": e["distanceKm"], "airlineCount": e["airlineCount"]} for e in net.edges],
+    }
+
+
+def summary() -> dict:
+    net = graph.get()
+    airline_count = db.run("MATCH (al:Airline) RETURN count(al) AS n")[0]["n"]
+    single = [e for e in net.edges if e["airlineCount"] == 1]
+    longest = sorted(single, key=lambda e: -e["distanceKm"])[:5]
+    try:
+        crit = critical(5, None)
+        comps = wcc_normal()["components"]
+        gds_ok = True
+    except ApiError as exc:
+        if exc.code != "GDS_UNAVAILABLE":
+            raise
+        crit, comps, gds_ok = {"items": [], "computedAt": None}, None, False
+    return {
+        "airports": len(net.airports),
+        "connections": len(net.edges),
+        "airlines": airline_count,
+        "components": comps,
+        "singleAirline": len(single),
+        "critical": crit,
+        "gds": gds_ok,
+        "fragileRoutes": [{**net.route_detail([e["source"], e["target"]]), "airline": (e["airlines"] or [{}])[0]} for e in longest],
+        "scenarios": sorted(list_scenarios(), key=lambda s: s["createdAt"] or "", reverse=True)[:3],
+    }
+
+
+def reset_caches() -> None:
+    global _critical_cache, _wcc_normal, _stats_cache
+    _critical_cache = None
+    _wcc_normal = None
+    _stats_cache = None
+    _impact_cache.clear()
+    _impact_time.clear()
+    graph.reset()
