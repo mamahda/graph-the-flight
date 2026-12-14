@@ -202,3 +202,87 @@ export interface Health {
   gds: string | null
   error?: { code: string; message: string }
 }
+
+/* ---------- Q2: rekomendasi rute langsung baru ---------- */
+export interface NewRouteItem {
+  rank: number
+  from: AirportBrief
+  to: AirportBrief
+  domestic: boolean
+  commonHubs: number
+  hubs: string[]
+  directKm: number
+  transitKm: number
+  savingKm: number
+  savingPct: number
+}
+
+export interface NewRoutesResult {
+  query: { country: string | null; scope: 'all' | 'domestic' | 'international'; minKm: number; k: number }
+  items: NewRouteItem[]
+}
+
+/* ---------- Q4: ketergantungan negara pada hub ---------- */
+export interface DependencyAirport extends AirportBrief {
+  destinations: number
+  exclusive: number
+  exclusiveCodes: string[]
+}
+
+export interface DependencyItem {
+  region: string | null
+  country: string
+  airports: number
+  intlDestinations: number
+  hub: AirportBrief | null
+  exclusive: number
+  dependencyPct: number
+  singleAirport: boolean
+  centralityHub: AirportBrief | null
+  centralityPct: number | null
+  byAirport: DependencyAirport[]
+}
+
+export interface DependencyResult {
+  region: { name: string | null; connections: number; top5: AirportBrief[]; top5Connections: number; top5Pct: number | null }
+  items: DependencyItem[]
+}
+
+/* ---------- Q5: bandara pengganti ---------- */
+export interface SubstituteItem extends AirportBrief {
+  rank: number
+  common: number
+  targetDestinations: number
+  candidateDestinations: number
+  jaccard: number
+  coverage: number
+  km: number
+}
+
+export interface SubstituteResult {
+  target: AirportBrief
+  targetDestinations: number
+  closed: AirportBrief[]
+  scenario: { scenarioId: string; name: string } | null
+  query: { maxKm: number | null; k: number }
+  items: SubstituteItem[]
+}
+
+/* ---------- Q8: jenis pesawat ---------- */
+export interface AircraftItem {
+  rank: number
+  code: string
+  name: string | null
+  routeRecords: number
+  connections: number
+  avgKm: number
+  maxKm: number
+  sharePct: number | null
+}
+
+export interface AircraftResult {
+  query: { minKm: number; international: boolean; strategic: boolean; k: number }
+  strategicAirports: AirportBrief[]
+  totals: { records: number; withAircraft: number; connections: number }
+  items: AircraftItem[]
+}

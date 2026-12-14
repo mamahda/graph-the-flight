@@ -12,6 +12,7 @@ import AirportPage from './pages/Airport'
 import Scenarios from './pages/Scenarios'
 import DataPage from './pages/Data'
 import Landing from './pages/Landing'
+import Analysis from './pages/Analysis'
 
 function LegacyRedirect() {
   const l = useLocation()
@@ -32,6 +33,11 @@ const router = createBrowserRouter([
       { path: 'simulasi', element: <Simulation tab="single" /> },
       { path: 'simulasi/ranking', element: <Simulation tab="ranking" /> },
       { path: 'bandara/:airportId', element: <AirportPage /> },
+      { path: 'analisis', element: <Navigate to="/app/analisis/rute-baru" replace /> },
+      { path: 'analisis/rute-baru', element: <Analysis tab="rute-baru" /> },
+      { path: 'analisis/ketergantungan', element: <Analysis tab="ketergantungan" /> },
+      { path: 'analisis/pengganti', element: <Analysis tab="pengganti" /> },
+      { path: 'analisis/pesawat', element: <Analysis tab="pesawat" /> },
       { path: 'skenario', element: <Scenarios /> },
       { path: 'data', element: <DataPage /> },
       { path: '*', element: <div className="not-found"><h1>Halaman tidak ditemukan</h1><p className="muted">Alamat ini tidak ada di Graph the Flight. Mungkin tautannya salah ketik atau halamannya sudah dipindah.</p><a className="btn primary" href="/app">Kembali ke Dashboard</a></div> },

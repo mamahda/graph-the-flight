@@ -83,3 +83,6 @@ export function Bar({ value, top, neg }: { value: number; top?: boolean; neg?: b
     </div>
   )
 }
+
+/** Penanda kecil nomor pertanyaan bisnis (Q1–Q8) yang dijawab halaman atau blok ini. */
+export const QTag = ({ q }: { q: string }) => <span className="q-tag" title={`Pertanyaan bisnis ${q}`}>{q}</span>

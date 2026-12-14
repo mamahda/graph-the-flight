@@ -4,13 +4,14 @@ import { useToast } from '../lib/state'
 import type { Health } from '../lib/types'
 import { AirportCombobox, type ComboHandle } from './AirportCombobox'
 import { Dialog } from './Controls'
-import { IconHelp, IconHub, IconMenu, IconRoute, IconScenario, IconSim, IconSummary, Mark } from './Icons'
+import { IconAnalysis, IconHelp, IconHub, IconMenu, IconRoute, IconScenario, IconSim, IconSummary, Mark } from './Icons'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: IconSummary, end: true },
   { to: '/app/rute', label: 'Rute', icon: IconRoute },
   { to: '/app/bandara', label: 'Bandara', icon: IconHub },
   { to: '/app/simulasi', label: 'Simulasi', icon: IconSim },
+  { to: '/app/analisis', label: 'Analisis', icon: IconAnalysis },
   { to: '/app/skenario', label: 'Skenario', icon: IconScenario },
 ]
 
@@ -136,6 +137,7 @@ export function Shell() {
             <li>Cari rute: pilih kota asal dan tujuan, lalu bandingkan rute menurut jumlah transit atau jarak.</li>
             <li>Di Dashboard, klik bandara transit mana pun untuk membuka profilnya.</li>
             <li>Tutup satu sampai lima bandara di Simulasi untuk melihat kota yang terputus dan rute penggantinya. Hasilnya bisa disimpan sebagai skenario.</li>
+            <li>Di Analisis, lihat usulan rute langsung baru, ketergantungan negara pada satu hub, bandara pengganti bila sebuah bandara ditutup, dan jenis pesawat pada rute jarak jauh.</li>
             <li>Tekan <span className="mono">/</span> untuk mencari bandara dari halaman mana pun.</li>
           </ol>
         </Dialog>
