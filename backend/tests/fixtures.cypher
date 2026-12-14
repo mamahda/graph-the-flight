@@ -32,3 +32,12 @@ MATCH (s:Airport)-[:FLIES_TO]->(t:Airport)
 CREATE (al)-[:LISTS_ROUTE]->(r:RouteRecord {routeId: s.airportId * 100 + t.airportId, codeshare: false, stops: 0})
 CREATE (r)-[:DEPARTS_FROM]->(s)
 CREATE (r)-[:ARRIVES_AT]->(t);
+// Untuk Q4 (hierarki Country -> Region) dan Q8 (RouteRecord -USES-> AircraftType).
+MATCH (co:Country {countryId: 1})
+CREATE (co)-[:IN_REGION]->(:Region {regionId: 1, name: 'Kawasan Uji'});
+MATCH (r:RouteRecord) SET r:DomesticRoute;
+CREATE (:AircraftType {code: '320', name: 'Airbus A320'}), (:AircraftType {code: '738', name: 'Boeing 737-800'});
+MATCH (r:RouteRecord), (t:AircraftType {code: '320'})
+CREATE (r)-[:USES]->(t);
+MATCH (r:RouteRecord)-[:DEPARTS_FROM]->(:Airport {airportId: 8}), (t:AircraftType {code: '738'})
+CREATE (r)-[:USES]->(t);
