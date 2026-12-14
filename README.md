@@ -12,7 +12,7 @@ Daftar pertanyaan bisnis Q1–Q8 (versi final setelah revisi Pra-FP) beserta Cyp
 
 ## Menjalankan
 
-1. **Database.** Di Neo4j Desktop buat DBMS Neo4j 5/2026.x, muat `graphtheflight-2026-12-13T02-27-45.dump`, pasang plugin Graph Data Science dari tab Plugins, lalu start. Di Linux set `server.default_listen_address=0.0.0.0`. Cek di Neo4j Browser: `RETURN gds.version()`.
+1. **Database.** Di Neo4j Desktop buat DBMS Neo4j 5/2026.x, muat `database/graphtheflight.dump`, pasang plugin Graph Data Science dari tab Plugins, lalu start. Di Linux set `server.default_listen_address=0.0.0.0`. Cek di Neo4j Browser: `RETURN gds.version()`.
 2. **Konfigurasi.** `cp .env.example .env` lalu isi `NEO4J_PASSWORD`. File `.env` tidak di-commit.
 3. **Jalankan.** `docker compose up --build -d`
 4. Buka http://localhost:8047 (landing page publik); aplikasinya ada di http://localhost:8047/app. Tautan lama tanpa `/app` dialihkan otomatis. Dokumentasi API: http://localhost:9047/docs.
