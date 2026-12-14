@@ -199,7 +199,7 @@ function Dependency() {
           <div className="grid-2-1">
             <Block title="Ketergantungan negara terhadap hub utama" flush>
               {q.loading && !d ? <TableSkeleton rows={11} cols={6} /> : (
-                <div className="table-scroll" tabIndex={0} role="region" aria-label="Ketergantungan negara">
+                <div role="region" aria-label="Ketergantungan negara">
                   <table className="data">
                     <thead>
                       <tr>
