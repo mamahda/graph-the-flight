@@ -1,4 +1,4 @@
-"""Logika kueri Q1–Q8. Semua Cypher berparameter; hasil dirapikan untuk React."""
+"""Logika kueri Q1–Q8 (daftar pertanyaan final). Semua Cypher berparameter; hasil dirapikan untuk React."""
 import threading
 from datetime import datetime, timezone
 
@@ -21,7 +21,7 @@ def validate_pair(frm: int, to: int) -> None:
     require_airports(frm, to)
 
 
-# ---------------------------------------------------------------- Q1 / Q2
+# ---------------------------------------------------------------- Q1: rute optimal dan alternatif
 
 # Q1 transit minimum: semua jalur terpendek (jumlah segmen), seri diputus jarak terkecil.
 Q1_HOPS = """
@@ -42,8 +42,8 @@ YIELD nodeIds, totalCost
 RETURN [n IN gds.util.asNodes(nodeIds) | n.airportId] AS ids, totalCost
 """
 
-# Q2 top-K jalur sederhana berdasar transit lalu jarak (maks 4 segmen, tanpa bandara berulang).
-Q2_SIMPLE = """
+# Q1 alternatif: top-K jalur sederhana berdasar transit lalu jarak (maks 4 segmen, tanpa bandara berulang).
+Q1_ALT_SIMPLE = """
 MATCH (a:Airport {airportId: $from}), (b:Airport {airportId: $to})
 MATCH p = (a) (()-[:FLIES_TO]->(x:Airport) WHERE NOT x.airportId IN $closed){1,4} (b)
 WHERE all(n IN nodes(p) WHERE single(m IN nodes(p) WHERE m = n))
@@ -52,8 +52,8 @@ RETURN [n IN nodes(p) | n.airportId] AS ids, length(p) - 1 AS transit, round(km,
 ORDER BY transit, totalKm LIMIT $k
 """
 
-# Q2 k-shortest berbobot jarak: GDS Yen's.
-Q2_YENS = """
+# Q1 alternatif berbobot jarak: GDS Yen's k-shortest.
+Q1_ALT_YENS = """
 MATCH (a:Airport {airportId: $from}), (b:Airport {airportId: $to})
 CALL gds.shortestPath.yens.stream($graph, {
   sourceNode: a, targetNode: b, k: $k, relationshipWeightProperty: 'distanceKm'
@@ -87,10 +87,10 @@ def find_routes(frm: int, to: int, by: str, k: int, closed: list[int], max_trans
         paths.append(best)
         if k > 1:
             if by == "hops":
-                alts = [r["ids"] for r in db.run(Q2_SIMPLE, k=k + 1, **{"from": frm, "to": to, "closed": closed})]
+                alts = [r["ids"] for r in db.run(Q1_ALT_SIMPLE, k=k + 1, **{"from": frm, "to": to, "closed": closed})]
             else:
                 with db.projection(closed) as g:
-                    alts = [r["ids"] for r in db.run(Q2_YENS, graph=g, k=min(k * 2, 20), **{"from": frm, "to": to})]
+                    alts = [r["ids"] for r in db.run(Q1_ALT_YENS, graph=g, k=min(k * 2, 20), **{"from": frm, "to": to})]
                 alts = [p for p in alts if len(p) - 1 <= config.MAX_ALT_HOPS]
             for p in alts:
                 if p not in paths:
@@ -142,9 +142,9 @@ def all_routes(net, frm: int, to: int, by: str, max_transit: int, closed: list[i
     }
 
 
-# ---------------------------------------------------------------- Q6
+# ---------------------------------------------------------------- pendukung Q1: bandara transit
 
-Q6_TRANSIT = """
+TRANSIT_HUBS = """
 MATCH (a:Airport {airportId: $from})-[:FLIES_TO]->(t:Airport)-[:FLIES_TO]->(b:Airport {airportId: $to})
 MATCH (t)-[:FLIES_TO]->(d:Airport)
 WITH t, count(DISTINCT d) AS onward
@@ -157,10 +157,10 @@ ORDER BY onward DESC, code LIMIT 10
 
 def transit_hubs(frm: int, to: int) -> dict:
     validate_pair(frm, to)
-    return {"items": db.run(Q6_TRANSIT, **{"from": frm, "to": to})}
+    return {"items": db.run(TRANSIT_HUBS, **{"from": frm, "to": to})}
 
 
-# ---------------------------------------------------------------- Q3
+# ---------------------------------------------------------------- Q3: bandara kritis
 
 Q3_BETWEENNESS = """
 CALL gds.betweenness.stream($graph)
@@ -214,9 +214,9 @@ def betweenness_rank(aid: int) -> int | None:
     return None
 
 
-# ---------------------------------------------------------------- Q4 / Q5
+# ---------------------------------------------------------------- Q6: reachability dan fragmentasi (simulasi penutupan)
 
-Q5_WCC = """
+Q6_WCC = """
 CALL gds.wcc.stream($graph)
 YIELD componentId
 WITH componentId, count(*) AS size
@@ -225,7 +225,7 @@ RETURN count(*) AS components, max(size) AS largest, sum(size) AS nodes
 
 
 def wcc(graph_name: str) -> dict:
-    r = db.run(Q5_WCC, graph=graph_name)[0]
+    r = db.run(Q6_WCC, graph=graph_name)[0]
     nodes = r["nodes"] or 0
     return {
         "components": r["components"],
@@ -310,7 +310,7 @@ def simulate(closed: list[int], frm: int | None, to: int | None, by: str = "hops
     }
 
 
-# ---------------------------------------------------------------- Q8
+# ---------------------------------------------------------------- pendukung Q6: ranking dampak penutupan
 
 _impact_cache: dict[int, dict] = {}
 _impact_time: dict[int, str] = {}
@@ -355,7 +355,7 @@ def cached_impact(aid: int) -> dict | None:
     return _impact_cache.get(aid)
 
 
-# ---------------------------------------------------------------- Q7
+# ---------------------------------------------------------------- Q7: rute satu maskapai
 
 Q7_SINGLE = """
 MATCH (a:Airport)-[f:FLIES_TO]->(b:Airport) WHERE f.airlineCount = 1
@@ -403,6 +403,267 @@ def single_airline_routes(country: str | None, airline: int | None, sort: str, p
 
 
 # ---------------------------------------------------------------- scenarios
+
+
+# ---------------------------------------------------------------- Q2: rekomendasi rute langsung baru
+
+# Link prediction: pasangan tanpa FLIES_TO langsung yang terhubung lewat bandara transit bersama.
+# Jarak langsung dihitung Haversine (R = 6371 km, sama dengan ETL) dari lat/lon.
+Q2_NEW_ROUTES = """
+MATCH (a:Airport)-[r1:FLIES_TO]-(h:Airport)-[r2:FLIES_TO]-(b:Airport)
+WHERE a.airportId < b.airportId AND NOT (a)-[:FLIES_TO]-(b)
+WITH a, b, count(DISTINCT h) AS commonHubs,
+     min(r1.distanceKm + r2.distanceKm) AS transitKm,
+     collect(DISTINCT CASE WHEN h.iata <> '' THEN h.iata ELSE h.icao END) AS hubs
+MATCH (a)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(ca:Country)
+MATCH (b)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(cb:Country)
+WHERE ($country IS NULL OR ca.name = $country OR cb.name = $country)
+  AND ($scope = 'all' OR ($scope = 'domestic' AND ca = cb) OR ($scope = 'international' AND ca <> cb))
+WITH a, b, ca, cb, commonHubs, transitKm, hubs,
+     2 * 6371 * asin(sqrt(sin(radians(b.lat - a.lat) / 2) ^ 2
+       + cos(radians(a.lat)) * cos(radians(b.lat)) * sin(radians(b.lon - a.lon) / 2) ^ 2)) AS directKm
+WHERE directKm >= $minKm
+RETURN a.airportId AS fromId, b.airportId AS toId, ca.name AS fromCountry, cb.name AS toCountry,
+       commonHubs, hubs[0..5] AS hubs,
+       round(directKm, 1) AS directKm, round(transitKm, 1) AS transitKm,
+       round(transitKm - directKm, 1) AS savingKm,
+       round(100 * (transitKm - directKm) / transitKm, 1) AS savingPct
+ORDER BY commonHubs DESC, savingKm DESC
+LIMIT $k
+"""
+
+
+def new_routes(country: str | None, scope: str, min_km: float, k: int) -> dict:
+    net = graph.get()
+    rows = db.run(Q2_NEW_ROUTES, country=country, scope=scope, minKm=float(min_km), k=k)
+    items = []
+    for i, r in enumerate(rows):
+        items.append({
+            "rank": i + 1,
+            "from": net.brief(r["fromId"]),
+            "to": net.brief(r["toId"]),
+            "domestic": r["fromCountry"] == r["toCountry"],
+            **{key: r[key] for key in ("commonHubs", "hubs", "directKm", "transitKm", "savingKm", "savingPct")},
+        })
+    return {"query": {"country": country, "scope": scope, "minKm": min_km, "k": k}, "items": items}
+
+
+# ---------------------------------------------------------------- Q4: ketergantungan negara pada hub
+
+# Indikator 1: porsi tujuan internasional yang hanya dilayani satu bandara di negara itu.
+Q4_DEPENDENCY = """
+MATCH (c:Country)-[:IN_REGION]->(reg:Region)
+MATCH (x:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(c)
+WITH reg, c, count(x) AS jumlahBandara
+MATCH (a:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(c)
+MATCH (a)-[:FLIES_TO]->(b:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(d:Country)
+WHERE d <> c
+WITH reg, c, jumlahBandara, b, collect(DISTINCT a) AS asal
+WITH reg, c, jumlahBandara, count(b) AS totalTujuan,
+     collect(CASE WHEN size(asal) = 1 THEN asal[0] END) AS eksklusif
+UNWIND (CASE WHEN size(eksklusif) = 0 THEN [null] ELSE eksklusif END) AS hub
+WITH reg, c, jumlahBandara, totalTujuan, hub, count(hub) AS tujuanEksklusif
+ORDER BY tujuanEksklusif DESC
+WITH reg, c, jumlahBandara, totalTujuan,
+     collect({hub: hub.airportId, n: tujuanEksklusif})[0] AS utama
+RETURN reg.name AS kawasan, c.name AS negara, jumlahBandara,
+       totalTujuan AS tujuanInternasional,
+       utama.hub AS hubUtama, utama.n AS tujuanEksklusif,
+       round(100.0 * utama.n / totalTujuan, 1) AS ketergantunganPct,
+       jumlahBandara = 1 AS bandaraTunggal
+ORDER BY bandaraTunggal, ketergantunganPct DESC
+"""
+
+# Indikator 2: porsi skor betweenness (Q3) negara yang dimiliki bandara tertingginya.
+Q4_CENTRALITY = """
+CALL gds.betweenness.stream($graph)
+YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS a, score
+MATCH (a)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(c:Country)
+WITH c, a, score
+ORDER BY score DESC
+WITH c, collect({id: a.airportId, s: score}) AS bandara, sum(score) AS total
+WHERE total > 0
+RETURN c.name AS negara, bandara[0].id AS hubUtama,
+       round(100.0 * bandara[0].s / total, 1) AS porsiCentralityPct
+"""
+
+# Rincian per bandara: tujuan internasional dan tujuan eksklusif (untuk tabel rincian per negara).
+Q4_AIRPORTS = """
+MATCH (a:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(c:Country)
+MATCH (a)-[:FLIES_TO]->(b:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(d:Country)
+WHERE d <> c
+WITH c, b, collect(DISTINCT a) AS asal
+UNWIND asal AS a
+WITH c, a, count(b) AS tujuan,
+     collect(CASE WHEN size(asal) = 1 THEN CASE WHEN b.iata <> '' THEN b.iata ELSE b.icao END END) AS eksklusif
+RETURN c.name AS negara, a.airportId AS airportId, tujuan, size(eksklusif) AS tujuanEksklusif, eksklusif
+ORDER BY negara, tujuanEksklusif DESC, tujuan DESC
+"""
+
+# Koneksi internasional (FLIES_TO lintas negara) per bandara asal, untuk ringkasan tingkat kawasan.
+Q4_INTL_EDGES = """
+MATCH (a:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(c:Country)
+MATCH (a)-[f:FLIES_TO]->(:Airport)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(d:Country)
+WHERE d <> c
+OPTIONAL MATCH (c)-[:IN_REGION]->(reg:Region)
+RETURN a.airportId AS airportId, reg.name AS region, count(f) AS n
+"""
+
+
+def hub_dependency() -> dict:
+    net = graph.get()
+    rows = db.run(Q4_DEPENDENCY)
+    db.ensure_base_graph()
+    cent = {r["negara"]: r for r in db.run(Q4_CENTRALITY, graph=config.BASE_GRAPH)}
+    per_airport: dict[str, list[dict]] = {}
+    for r in db.run(Q4_AIRPORTS):
+        per_airport.setdefault(r["negara"], []).append({
+            **net.brief(r["airportId"]),
+            "destinations": r["tujuan"], "exclusive": r["tujuanEksklusif"], "exclusiveCodes": sorted(r["eksklusif"]),
+        })
+    items = []
+    for r in rows:
+        c = cent.get(r["negara"])
+        items.append({
+            "region": r["kawasan"],
+            "country": r["negara"],
+            "airports": r["jumlahBandara"],
+            "intlDestinations": r["tujuanInternasional"],
+            "hub": net.brief(r["hubUtama"]) if r["hubUtama"] is not None else None,
+            "exclusive": r["tujuanEksklusif"],
+            "dependencyPct": r["ketergantunganPct"],
+            "singleAirport": r["bandaraTunggal"],
+            "centralityHub": net.brief(c["hubUtama"]) if c else None,
+            "centralityPct": c["porsiCentralityPct"] if c else None,
+            "byAirport": per_airport.get(r["negara"], []),
+        })
+    # Ringkasan kawasan: porsi koneksi internasional yang berangkat dari 5 bandara teratas Q3.
+    top5 = [i["airportId"] for i in critical_all()["items"][:5]]
+    edges = db.run(Q4_INTL_EDGES)
+    total = sum(e["n"] for e in edges)
+    from_top = sum(e["n"] for e in edges if e["airportId"] in top5)
+    region = {
+        "name": next((e["region"] for e in edges if e["region"]), None),
+        "connections": total,
+        "top5": [net.brief(i) for i in top5],
+        "top5Connections": from_top,
+        "top5Pct": round(100 * from_top / total, 1) if total else None,
+    }
+    return {"region": region, "items": items}
+
+
+# ---------------------------------------------------------------- Q5: bandara pengganti
+
+# Kemiripan tujuan (Jaccard), cakupan tujuan (coverage) dan jarak Haversine dari bandara yang ditutup.
+# Bandara tertutup tidak dihitung sebagai kandidat maupun tujuan; kandidat sendiri dikeluarkan
+# dari daftar tujuan bandara tertutup supaya perbandingan adil.
+Q5_SUBSTITUTES = """
+MATCH (a:Airport {airportId: $target})
+MATCH (b:Airport) WHERE NOT b.airportId IN $closed
+WITH a, b,
+     [(a)-[:FLIES_TO]->(d:Airport) WHERE NOT d.airportId IN $closed AND d <> b | d.airportId] AS aa,
+     [(b)-[:FLIES_TO]->(d:Airport) WHERE NOT d.airportId IN $closed | d.airportId] AS bb
+WITH a, b, aa, bb, size([x IN aa WHERE x IN bb]) AS common,
+     2 * 6371 * asin(sqrt(sin(radians(b.lat - a.lat) / 2) ^ 2
+       + cos(radians(a.lat)) * cos(radians(b.lat)) * sin(radians(b.lon - a.lon) / 2) ^ 2)) AS km
+WHERE size(aa) > 0 AND common > 0 AND ($maxKm IS NULL OR km <= $maxKm)
+RETURN b.airportId AS airportId, common, size(aa) AS targetDestinations, size(bb) AS candidateDestinations,
+       round(1.0 * common / (size(aa) + size(bb) - common), 4) AS jaccard,
+       round(1.0 * common / size(aa), 4) AS coverage,
+       round(km, 1) AS km
+ORDER BY coverage DESC, jaccard DESC, km ASC
+LIMIT $k
+"""
+
+Q5_SCENARIO = """
+MATCH (s:DisruptionScenario {scenarioId: $id})-[:AFFECTS]->(a:Airport)
+RETURN s.scenarioId AS scenarioId, s.name AS name, collect(a.airportId) AS closed
+"""
+
+
+def substitutes(target: int | None, scenario: str | None, max_km: float | None, k: int) -> dict:
+    net = graph.get()
+    closed: list[int] = []
+    scen = None
+    if scenario:
+        rows = db.run(Q5_SCENARIO, id=scenario)
+        if not rows:
+            raise ApiError(404, "SCENARIO_NOT_FOUND", f"Skenario {scenario} tidak ada")
+        scen = rows[0]
+        closed = sorted(scen["closed"])
+        if target is None:
+            target = closed[0]
+        elif target not in closed:
+            raise invalid("Bandara yang dipilih tidak termasuk bandara yang ditutup pada skenario ini")
+    if target is None:
+        raise invalid("Pilih bandara yang ditutup atau skenario")
+    require_airports(target)
+    if target not in closed:
+        closed.append(target)
+    rows = db.run(Q5_SUBSTITUTES, target=target, closed=closed, maxKm=max_km, k=k)
+    items = [{"rank": i + 1, **net.brief(r["airportId"]), **{x: r[x] for x in r if x != "airportId"}} for i, r in enumerate(rows)]
+    return {
+        "target": net.brief(target),
+        "targetDestinations": len([t for t in net.out.get(target, {}) if t not in closed]),
+        "closed": [net.brief(c) for c in closed],
+        "scenario": {"scenarioId": scen["scenarioId"], "name": scen["name"]} if scen else None,
+        "query": {"maxKm": max_km, "k": k},
+        "items": items,
+    }
+
+
+# ---------------------------------------------------------------- Q8: jenis pesawat dominan
+
+# Hitung catatan rute unik (RouteRecord) per jenis pesawat, bukan jumlah penerbangan.
+# Rute strategis = rute yang berangkat dari atau menuju 10 bandara dengan betweenness tertinggi (Q3).
+Q8_AIRCRAFT = """
+MATCH (r:RouteRecord)-[:DEPARTS_FROM]->(a:Airport)
+MATCH (r)-[:ARRIVES_AT]->(b:Airport)
+MATCH (a)-[f:FLIES_TO]->(b)
+MATCH (r)-[:USES]->(ac:AircraftType)
+WHERE f.distanceKm >= $minKm
+  AND (NOT $international OR r:InternationalRoute)
+  AND ($strategicAirportIds IS NULL
+       OR a.airportId IN $strategicAirportIds
+       OR b.airportId IN $strategicAirportIds)
+WITH ac, count(DISTINCT r) AS routeRecords, count(DISTINCT f) AS connections,
+     avg(f.distanceKm) AS avgKm, max(f.distanceKm) AS maxKm
+RETURN ac.code AS code, ac.name AS name, routeRecords, connections,
+       round(avgKm, 1) AS avgKm, round(maxKm, 1) AS maxKm
+ORDER BY routeRecords DESC, code
+LIMIT $k
+"""
+
+Q8_TOTAL = """
+MATCH (r:RouteRecord)-[:DEPARTS_FROM]->(a:Airport)
+MATCH (r)-[:ARRIVES_AT]->(b:Airport)
+MATCH (a)-[f:FLIES_TO]->(b)
+WHERE f.distanceKm >= $minKm
+  AND (NOT $international OR r:InternationalRoute)
+  AND ($strategicAirportIds IS NULL
+       OR a.airportId IN $strategicAirportIds
+       OR b.airportId IN $strategicAirportIds)
+RETURN count(DISTINCT r) AS records,
+       count(DISTINCT CASE WHEN EXISTS { (r)-[:USES]->(:AircraftType) } THEN r END) AS withAircraft,
+       count(DISTINCT f) AS connections
+"""
+
+
+def aircraft_types(min_km: float, international: bool, strategic: bool, k: int) -> dict:
+    net = graph.get()
+    strategic_ids = [i["airportId"] for i in critical_all()["items"][:10]] if strategic else None
+    params = {"minKm": float(min_km), "international": international, "strategicAirportIds": strategic_ids}
+    rows = db.run(Q8_AIRCRAFT, k=k, **params)
+    tot = db.run(Q8_TOTAL, **params)[0]
+    base = tot["withAircraft"] or 0
+    items = [{"rank": i + 1, **r, "sharePct": round(100 * r["routeRecords"] / base, 1) if base else None} for i, r in enumerate(rows)]
+    return {
+        "query": {"minKm": min_km, "international": international, "strategic": strategic, "k": k},
+        "strategicAirports": [net.brief(i) for i in strategic_ids] if strategic_ids else [],
+        "totals": tot,
+        "items": items,
+    }
 
 
 def list_scenarios() -> list[dict]:

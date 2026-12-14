@@ -88,7 +88,7 @@ def network():
     return ok(services.network())
 
 
-# ---------------------------------------------------------------- Q1, Q2, Q4, Q6
+# ---------------------------------------------------------------- Q1 (rute optimal + alternatif) dan bandara transit
 def parse_ids(raw: str | None, field: str) -> list[int]:
     if not raw:
         return []
@@ -128,7 +128,7 @@ def critical(
     return ok(services.critical(top, country or None, refresh))
 
 
-# ---------------------------------------------------------------- Q4, Q5
+# ---------------------------------------------------------------- Q6 (simulasi penutupan)
 class SimulateBody(BaseModel):
     closed: list[int] = Field(min_length=1, max_length=config.MAX_CLOSED)
     from_: int | None = Field(default=None, alias="from")
@@ -141,7 +141,7 @@ def simulate(body: SimulateBody):
     return ok(services.simulate(body.closed, body.from_, body.to, body.by))
 
 
-# ---------------------------------------------------------------- Q8
+# ---------------------------------------------------------------- pendukung Q6: ranking dampak penutupan
 @app.get("/impact-ranking")
 def impact_ranking(candidates: str | None = None):
     ids = parse_ids(candidates, "candidates")
@@ -160,6 +160,42 @@ def single_airline_routes(
     size: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
     return ok(services.single_airline_routes(country or None, airline, sort, page, size))
+
+
+# ---------------------------------------------------------------- Q2, Q4, Q5, Q8
+@app.get("/new-routes")
+def new_routes(
+    country: str | None = None,
+    scope: Literal["all", "domestic", "international"] = "all",
+    min_km: Annotated[float, Query(alias="minKm", ge=0, le=5000)] = 300,
+    k: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    return ok(services.new_routes(country or None, scope, min_km, k))
+
+
+@app.get("/hub-dependency")
+def hub_dependency():
+    return ok(services.hub_dependency())
+
+
+@app.get("/substitutes")
+def substitutes(
+    airport: Annotated[int | None, Query(ge=0)] = None,
+    scenario: Annotated[str | None, Query(pattern=r"^S-\d{3,}$")] = None,
+    max_km: Annotated[float | None, Query(alias="maxKm", gt=0, le=10000)] = None,
+    k: Annotated[int, Query(ge=1, le=50)] = 10,
+):
+    return ok(services.substitutes(airport, scenario, max_km, k))
+
+
+@app.get("/aircraft-types")
+def aircraft_types(
+    min_km: Annotated[float, Query(alias="minKm", ge=0, le=10000)] = 1500,
+    international: bool = True,
+    strategic: bool = False,
+    k: Annotated[int, Query(ge=1, le=50)] = 15,
+):
+    return ok(services.aircraft_types(min_km, international, strategic, k))
 
 
 # ---------------------------------------------------------------- skenario
