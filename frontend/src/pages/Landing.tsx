@@ -163,6 +163,13 @@ export default function Landing() {
                     <Link className="l-menu-try" to="/app/simulasi" aria-label="Coba: Simulasikan bandara tutup">Coba →</Link>
                   </div>
                 </li>
+                <li>
+                  <h3 className="l-menu-item"><span>Analisis jaringan</span><i aria-hidden /><b>4 analisis</b></h3>
+                  <div className="l-menu-row">
+                    <p>Temukan pasangan kota yang layak diberi rute langsung, negara yang terlalu bergantung pada satu bandara, bandara pengganti bila satu bandara tutup, dan pesawat yang dipakai di rute jarak jauh.</p>
+                    <Link className="l-menu-try" to="/app/analisis" aria-label="Coba: Analisis jaringan">Coba →</Link>
+                  </div>
+                </li>
               </ul>
             </div>
             <div className="l-plates">
@@ -218,6 +225,7 @@ export default function Landing() {
                 <Link to="/app/rute">Rute</Link>
                 <Link to="/app/bandara">Bandara</Link>
                 <Link to="/app/simulasi">Simulasi</Link>
+                <Link to="/app/analisis">Analisis</Link>
                 <Link to="/app/data">Tentang data</Link>
               </nav>
               <div className="l-foot-credits">
