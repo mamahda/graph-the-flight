@@ -1,6 +1,6 @@
 # ETL OpenFlights → Neo4j
 
-`etl.py` membangun ulang isi dump `graphtheflight-2026-12-13T02-27-45.dump` dari file OpenFlights: 212 bandara Asia Tenggara, 2.295 RouteRecord, 1.123 FLIES_TO, dan seterusnya. Hasilnya sudah dibandingkan dengan database `neo4j` memakai `fingerprint.cypher` dan **identik**: jumlah per label/relasi, ID, pemetaan kota/negara, jarak, airlineCount, codeshare, maskapai per rute, tipe pesawat, dan nilai string.
+`etl.py` membangun ulang isi dump `database/graphtheflight.dump` dari file OpenFlights: 212 bandara Asia Tenggara, 2.295 RouteRecord, 1.123 FLIES_TO, dan seterusnya. Hasilnya sudah dibandingkan dengan database `neo4j` memakai `fingerprint.cypher` dan **identik**: jumlah per label/relasi, ID, pemetaan kota/negara, jarak, airlineCount, codeshare, maskapai per rute, tipe pesawat, dan nilai string.
 
 ## Menjalankan
 
