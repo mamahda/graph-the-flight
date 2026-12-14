@@ -1,6 +1,8 @@
 # Graph the Flight
 
-Aplikasi web berbasis Neo4j untuk mencari rute penerbangan, meranking bandara kritis, dan menyimulasikan penutupan bandara pada data historis OpenFlights (Juni 2014, cakupan Asia Tenggara). Tugas akhir RSBP 2026.
+Aplikasi web berbasis Neo4j untuk mencari rute penerbangan, merekomendasikan rute langsung baru, meranking bandara kritis, mengukur ketergantungan negara pada satu hub, mencari bandara pengganti, dan menyimulasikan penutupan bandara pada data historis OpenFlights (Juni 2014, cakupan Asia Tenggara). Tugas akhir RSBP 2026.
+
+Daftar pertanyaan bisnis Q1–Q8 (versi final setelah revisi Pra-FP) beserta Cypher-nya ada di `docs/cypher-q1-q8.md`.
 
 | Lapisan | Teknologi |
 |---|---|
@@ -30,17 +32,17 @@ cd frontend && npm install && npm run dev                # Vite di :8048, /api d
 docker compose -f docker-compose.dev.yml run --rm --no-deps backend pytest
 ```
 
-Test memakai database terpisah `rsbptest` (dibuat otomatis) berisi graph uji A–X–B, A–Y–B, dan bintang (`backend/tests/fixtures.cypher`). Database `neo4j` tidak disentuh. Cakupan: TC-01 s.d. TC-17 dari PRD + Q6, Q8, skenario, batas parameter. TC-18 (Neo4j mati) diuji manual, lihat `docs/demo-checklist.md`.
+Test memakai database terpisah `rsbptest` (dibuat otomatis) berisi graph uji A–X–B, A–Y–B, dan bintang (`backend/tests/fixtures.cypher`). Database `neo4j` tidak disentuh. Cakupan: TC-01 s.d. TC-17 dari PRD + Q2, Q4, Q5, Q8 (daftar final), bandara transit, ranking dampak, skenario, batas parameter. TC-18 (Neo4j mati) diuji manual, lihat `docs/demo-checklist.md`.
 
 ## Struktur
 
 ```
 backend/app/main.py       endpoint FastAPI, validasi parameter, X-Process-Time
-backend/app/services.py   kueri Q1–Q8 (Cypher + GDS), skenario, statistik
+backend/app/services.py   kueri Q1–Q8 final (Cypher + GDS), fitur pendukung, skenario, statistik
 backend/app/graph.py      salinan jaringan di memori: detail rute, R0/R1 (BFS), isolasi
 backend/app/db.py         driver, timeout 15 s, pemetaan error, projection GDS sementara
 backend/tests/            pytest TC-01..TC-17
-frontend/src/pages/       7 halaman: Dashboard, Rute, Bandara, Simulasi, Detail bandara, Skenario, Tentang data
+frontend/src/pages/       8 halaman: Dashboard, Rute, Bandara, Simulasi, Analisis (Q2, Q4, Q5, Q8), Detail bandara, Skenario, Tentang data
 frontend/src/components/  Shell, MapView, RouteStrip, KpiStrip, AirportCombobox, ChipInput, Dialog
 etl/etl.py                ETL OpenFlights -> Neo4j (hasil identik dengan dump), lihat etl/README.md
 docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangkapan layar
@@ -52,12 +54,16 @@ docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangk
 |---|---|
 | `GET /airports?q=` · `GET /airports/{id}` | pencarian, detail bandara |
 | `GET /network` | peta (F6) |
-| `GET /routes?from=&to=&by=hops\|distance&k=&exclude=` | Q1, Q2, Q4 |
-| `GET /transit-hubs?from=&to=` | Q6 |
-| `GET /critical?top=&country=&refresh=` | Q3 |
-| `POST /simulate {closed, from?, to?, by?}` | Q4, Q5 |
-| `GET /impact-ranking?candidates=` | Q8 |
-| `GET /single-airline-routes?country=&airline=&sort=&page=&size=` | Q7 |
+| `GET /routes?from=&to=&by=hops\|distance&k=&exclude=` | Q1 rute optimal + alternatif |
+| `GET /new-routes?country=&scope=all\|domestic\|international&minKm=&k=` | Q2 rekomendasi rute langsung baru |
+| `GET /critical?top=&country=&refresh=` | Q3 bandara kritis |
+| `GET /hub-dependency` | Q4 ketergantungan negara pada hub |
+| `GET /substitutes?airport=&scenario=&maxKm=&k=` | Q5 bandara pengganti |
+| `POST /simulate {closed, from?, to?, by?}` | Q6 reachability + WCC (dan rute pengganti) |
+| `GET /single-airline-routes?country=&airline=&sort=&page=&size=` | Q7 rute satu maskapai |
+| `GET /aircraft-types?minKm=&international=&strategic=&k=` | Q8 jenis pesawat |
+| `GET /transit-hubs?from=&to=` | pendukung Q1: bandara transit |
+| `GET /impact-ranking?candidates=` | pendukung Q3/Q6: ranking dampak penutupan |
 | `GET/POST /scenarios` · `DELETE /scenarios/{id}` | skenario (satu-satunya penulisan ke DB) |
 | `GET /health` · `GET /stats` · `GET /summary` | operasional, Tentang data, Dashboard |
 
