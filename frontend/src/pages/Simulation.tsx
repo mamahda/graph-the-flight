@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AirportCombobox } from '../components/AirportCombobox'
-import { Bar, Block, BlockError, PageHead, Skel, TableSkeleton } from '../components/Block'
+import { Bar, Block, BlockError, PageHead, QTag, Skel, TableSkeleton } from '../components/Block'
 import { ChipInput, Dialog } from '../components/Controls'
 import { KpiStrip } from '../components/Kpi'
 import { MapView, type MapRoute } from '../components/MapView'
@@ -113,7 +113,7 @@ function Single() {
   return (
     <>
       <PageHead
-        title="Simulasi penutupan"
+        title={<>Simulasi penutupan <QTag q="Q6" /></>}
         finding={finding}
         actions={
           <>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AirportCombobox } from '../components/AirportCombobox'
-import { Block, BlockError, PageHead, Skel, TableSkeleton } from '../components/Block'
+import { Block, BlockError, PageHead, QTag, Skel, TableSkeleton } from '../components/Block'
 import { COUNTRIES } from './Airports'
 import { Segmented } from '../components/Controls'
 import { IconSwap } from '../components/Icons'
@@ -108,7 +108,7 @@ export default function RoutesPage() {
 
   return (
     <>
-      <PageHead title="Rute" finding={finding} />
+      <PageHead title={<>Rute <QTag q="Q1" /></>} finding={finding} />
       <form className="input-row" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <div className="field">
           <label>Asal</label>
@@ -279,7 +279,7 @@ function RouteList({ onPick }: { onPick: (from: number, to: number) => void }) {
 
   return (
     <Block
-      title="Daftar rute langsung"
+      title={<>Daftar rute langsung{mode === 'satu' && <QTag q="Q7" />}</>}
       actions={<span className="small muted">{mode === 'satu' && s ? <>{num(s.total)} dari {num(s.directTotal)} rute ({pct(s.pct)}) hanya dilayani satu maskapai</> : `${num(total)} rute`}</span>}
       flush
     >

@@ -12,6 +12,7 @@ export const IconMenu = () => (<svg {...P}><path d="M2.5 4h11M2.5 8h11M2.5 12h11
 export const IconReload = () => (<svg {...P}><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>)
 export const IconHelp = () => (<svg {...P}><circle cx="8" cy="8" r="6" /><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1M8 11.2v.1" /></svg>)
 export const IconDots = () => (<svg {...P}><circle cx="3.5" cy="8" r=".6" /><circle cx="8" cy="8" r=".6" /><circle cx="12.5" cy="8" r=".6" /></svg>)
+export const IconAnalysis = () => (<svg {...P}><path d="M2.5 13.5h11" /><path d="M4.5 11V8M8 11V4M11.5 11V6.5" /></svg>)
 
 // Logo Graph the Flight, sumber vektor: public/logo.svg (hasil trace dari icon.png)
 export const Mark = () => (

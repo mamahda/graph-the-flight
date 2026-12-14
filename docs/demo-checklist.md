@@ -2,18 +2,22 @@
 
 Diuji 2026-12-13 terhadap database `neo4j` lewat http://localhost:8047 (Chromium headless, 1440×900).
 
-## Kueri dari UI
+## Kueri dari UI (daftar pertanyaan final)
+
+Q1, Q3, Q6, Q7 diuji 2026-12-13 terhadap database `neo4j`. Q2, Q4, Q5, Q8 (halaman Analisis) diuji 2026-12-14 terhadap database hasil `etl/etl.py` dengan isi yang sama; tangkapan layarnya belum ada di `docs/screenshots/`.
 
 | Kueri | Halaman dan isian | Hasil yang terlihat | Tangkapan layar |
 |---|---|---|---|
-| Q1 | `/app/rute?from=3928&to=3885&by=hops&k=5&run=1` | SUB → SIN → BKK, 1 transit, 2.793 km | [q1-q2-q6-rute](screenshots/q1-q2-q6-rute.png), [jarak](screenshots/q1-q2-rute-jarak.png) |
-| Q2 | halaman yang sama | 4 alternatif: via KUL, PEN, CGK, BWN | [q1-q2-q6-rute](screenshots/q1-q2-q6-rute.png) |
-| Q3 | `/app/kritis` | MNL, CGK, SIN teratas; MNL 1,2× bandara kedua | [q3-bandara-kritis](screenshots/q3-bandara-kritis.png) |
-| Q4 | `/app/simulasi?closed=3316&from=3928&to=3885&run=1` | Sebelum SUB–SIN–BKK, sesudah SUB–KUL–BKK, +94 km | [q4-simulasi-tutup-sin](screenshots/q4-simulasi-tutup-sin.png), [bawah](screenshots/q4-simulasi-tutup-sin-bawah.png) |
-| Q5 | `/app/simulasi?closed=2397&run=1` | MNL: 12,0% hilang, 13 terisolasi, WCC 1 → 14 | [q5-simulasi-tutup-mnl](screenshots/q5-simulasi-tutup-mnl.png), [bawah](screenshots/q5-simulasi-tutup-mnl-bawah.png) |
-| Q6 | `/app/rute` (blok Transit) | KUL 48, SIN 47, CGK 42 tujuan lanjutan | [q6-transit-dan-segmen](screenshots/q6-transit-dan-segmen.png) |
-| Q7 | `/app/ketergantungan?country=Indonesia` | 153 dari 345 koneksi (44,3%) satu maskapai | [q7-ketergantungan](screenshots/q7-ketergantungan.png) |
-| Q8 | `/app/simulasi/ranking` → Hitung | MNL 11,97%, DMK 11,08%, RGN 6,06% | [q8-ranking-dampak](screenshots/q8-ranking-dampak.png) |
+| Q1 | `/app/rute?from=3928&to=3885&by=hops&k=5&run=1` | SUB → SIN → BKK, 1 transit, 2.793 km; alternatif via KUL, PEN, CGK, BWN | [q1-q2-q6-rute](screenshots/q1-q2-q6-rute.png), [jarak](screenshots/q1-q2-rute-jarak.png) |
+| Q2 | `/app/analisis/rute-baru` | KUL ↔ BTH 10 transit bersama, hemat 239 km; MNL ↔ DMK 8; MNL ↔ PEN 7 | belum |
+| Q3 | `/app/bandara` | MNL, CGK, SIN teratas; MNL 1,2× bandara kedua | [q3-bandara-kritis](screenshots/q3-bandara-kritis.png) |
+| Q4 | `/app/analisis/ketergantungan` | Filipina 66,7% (MNL) dan 81,2% transit; Myanmar 75,0% (RGN); Indonesia 13,3% | belum |
+| Q5 | `/app/analisis/pengganti?airport=3316` | Tutup SIN → KUL coverage 80,4%, Jaccard 0,66, 298 km | belum |
+| Q6 | `/app/simulasi?closed=2397&run=1` | MNL: 12,0% hilang, 13 terisolasi, WCC 1 → 14 | [q5-simulasi-tutup-mnl](screenshots/q5-simulasi-tutup-mnl.png), [bawah](screenshots/q5-simulasi-tutup-mnl-bawah.png) |
+| Q7 | `/app/rute?list=satu`, negara Indonesia | 153 dari 345 koneksi (44,3%) satu maskapai | [q7-ketergantungan](screenshots/q7-ketergantungan.png) |
+| Q8 | `/app/analisis/pesawat` | Antarnegara ≥ 1.500 km: A320 163 catatan (72,8%), A319 38, 737-800 28 | belum |
+
+Fitur pendukung: rute pengganti sebelum/sesudah penutupan (`/app/simulasi?closed=3316&from=3928&to=3885&run=1`, [q4-simulasi-tutup-sin](screenshots/q4-simulasi-tutup-sin.png)), bandara transit dengan tujuan lanjutan terbanyak ([q6-transit-dan-segmen](screenshots/q6-transit-dan-segmen.png)), dan ranking dampak penutupan (`/app/simulasi/ranking`, [q8-ranking-dampak](screenshots/q8-ranking-dampak.png)). Nama berkas tangkapan layar lama masih memakai penomoran sebelum revisi.
 
 ## Alur demo (otomatis, Playwright)
 

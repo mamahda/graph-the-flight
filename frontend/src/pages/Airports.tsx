@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Bar, Block, BlockError, PageHead, TableSkeleton } from '../components/Block'
+import { Bar, Block, BlockError, PageHead, QTag, TableSkeleton } from '../components/Block'
 import { Segmented } from '../components/Controls'
 import { IconReload } from '../components/Icons'
 import { Term, TIPS } from '../components/Term'
@@ -42,7 +42,7 @@ export default function Airports() {
 
   return (
     <>
-      <PageHead title="Bandara" />
+      <PageHead title={<>Bandara <QTag q="Q3" /></>} />
       <div className="input-row">
         <div className="field">
           <label htmlFor="country">Negara</label>

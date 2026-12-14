@@ -280,8 +280,10 @@ function AirportPopup({ a, onNavigate }: { a: NetAirport; onNavigate: (to: strin
     } else p.set(key, String(val))
     return `${path}?${p.toString()}`
   }
+  // Popup di dalam <Pane name="pts"> ikut masuk pane itu, di bawah kanvas titik bandara, sehingga
+  // kanvas menutupi dan menangkap klik tombolnya. Paksa ke popupPane bawaan Leaflet (z-index 700).
   return (
-    <Popup>
+    <Popup pane="popupPane">
       <div className="popup">
         <h3><span className="mono">{a.code}</span> · {a.name}</h3>
         <div className="muted small">{place(a.city, a.country)}</div>
