@@ -30,6 +30,46 @@ def test_q2_filters(client):
     assert len(j["data"]["items"]) == 1
 
 
+def test_q2_save_list_delete_potential_routes(client, admin_session):
+    try:
+        # Simpan top 2 hasil Q2 ke Neo4j sebagai POTENTIAL_ROUTE
+        r = client.post("/potential-routes", json={"minKm": 0, "k": 2})
+        assert r.status_code == 201
+        d = r.json()["data"]
+        assert d["saved"] == 2 and d["total"] == 2
+        assert [pair(i) for i in d["items"]] == [{"XXX", "YYY"}, {"AAA", "BBB"}]
+        assert all(i["updatedAt"] for i in d["items"])
+
+        # Jalankan ulang: MERGE tidak boleh membuat relationship duplikat
+        r2 = client.post("/potential-routes", json={"minKm": 0, "k": 2})
+        assert r2.status_code == 201
+        assert r2.json()["data"]["total"] == 2
+        rel_count = admin_session.run("MATCH ()-[r:POTENTIAL_ROUTE]->() RETURN count(r) AS n").single()["n"]
+        assert rel_count == 2
+
+        # Baca kembali dari GET /potential-routes
+        _, listed = get(client, "/potential-routes")
+        assert listed["data"]["total"] == 2
+        first = listed["data"]["items"][0]
+
+        # Hapus satu rute potensial
+        rd = client.delete(f"/potential-routes/{first['from']['airportId']}/{first['to']['airportId']}")
+        assert rd.status_code == 200
+        _, listed2 = get(client, "/potential-routes")
+        assert listed2["data"]["total"] == 1
+
+        # Hapus yang tidak ada -> 404
+        assert client.delete(f"/potential-routes/{first['from']['airportId']}/{first['to']['airportId']}").status_code == 404
+
+        # Hapus semua sisanya
+        rc = client.delete("/potential-routes")
+        assert rc.status_code == 200 and rc.json()["data"]["deleted"] == 1
+        _, listed3 = get(client, "/potential-routes")
+        assert listed3["data"]["total"] == 0
+    finally:
+        client.delete("/potential-routes")
+
+
 def test_q4_hub_dependency_single_country(client):
     r, j = get(client, "/hub-dependency")
     assert r.status_code == 200
