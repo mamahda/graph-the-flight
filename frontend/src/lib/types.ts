@@ -222,6 +222,19 @@ export interface NewRoutesResult {
   items: NewRouteItem[]
 }
 
+export interface PotentialRouteItem extends NewRouteItem {
+  updatedAt: string | null
+}
+
+export interface PotentialRoutesResult {
+  total: number
+  items: PotentialRouteItem[]
+}
+
+export interface SavePotentialRoutesResult extends PotentialRoutesResult {
+  saved: number
+}
+
 /* ---------- Q4: ketergantungan negara pada hub ---------- */
 export interface DependencyAirport extends AirportBrief {
   destinations: number

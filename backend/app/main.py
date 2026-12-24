@@ -173,6 +173,35 @@ def new_routes(
     return ok(services.new_routes(country or None, scope, min_km, k))
 
 
+class PotentialRoutesBody(BaseModel):
+    country: str | None = None
+    scope: Literal["all", "domestic", "international"] = "all"
+    min_km: float = Field(default=300, alias="minKm", ge=0, le=5000)
+    k: int = Field(default=20, ge=1, le=100)
+    replace: bool = False
+
+
+@app.get("/potential-routes")
+def potential_routes():
+    return ok(services.list_potential_routes())
+
+
+@app.post("/potential-routes", status_code=201)
+def save_potential_routes(body: PotentialRoutesBody):
+    return ok(services.save_potential_routes(body.country or None, body.scope, body.min_km, body.k, body.replace))
+
+
+@app.delete("/potential-routes/{from_id}/{to_id}")
+def delete_potential_route(from_id: int, to_id: int):
+    services.delete_potential_route(from_id, to_id)
+    return ok({"deleted": {"from": from_id, "to": to_id}})
+
+
+@app.delete("/potential-routes")
+def clear_potential_routes():
+    return ok({"deleted": services.clear_potential_routes()})
+
+
 @app.get("/hub-dependency")
 def hub_dependency():
     return ok(services.hub_dependency())

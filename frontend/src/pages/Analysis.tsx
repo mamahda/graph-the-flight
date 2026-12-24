@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AirportCombobox } from '../components/AirportCombobox'
 import { Bar, Block, BlockError, PageHead, QTag, TableSkeleton } from '../components/Block'
-import { Segmented } from '../components/Controls'
+import { Dialog, Segmented } from '../components/Controls'
 import { KpiStrip } from '../components/Kpi'
 import { MapView, type MapRoute } from '../components/MapView'
 import { Term, TIPS } from '../components/Term'
-import { api, qs } from '../lib/api'
-import { km, num, pct, place } from '../lib/format'
-import { useNetwork, useQuery } from '../lib/state'
-import type { AircraftResult, DependencyResult, NewRoutesResult, Scenario, SubstituteResult } from '../lib/types'
+import { api, ApiError, del, post, qs } from '../lib/api'
+import { date, km, num, pct, place } from '../lib/format'
+import { cacheDrop, useNetwork, useQuery, useToast } from '../lib/state'
+import type { AircraftResult, DependencyResult, NewRoutesResult, PotentialRouteItem, PotentialRoutesResult, SavePotentialRoutesResult, Scenario, SubstituteResult } from '../lib/types'
 import { COUNTRIES } from './Airports'
 
 export type AnalysisTab = 'rute-baru' | 'ketergantungan' | 'pengganti' | 'pesawat'
@@ -61,14 +61,68 @@ function NewRoutes() {
   const scope = (['domestic', 'international'].includes(params.get('scope') || '') ? params.get('scope') : 'all') as Scope
   const minKm = Number(params.get('minKm') ?? 300)
   const { net } = useNetwork()
+  const { show } = useToast()
   const idByCode = useMemo(() => new Map((net?.airports ?? []).map((a) => [a.code, a.airportId])), [net])
 
   const key = `new-routes:${country}:${scope}:${minKm}`
   const q = useQuery<NewRoutesResult>(key, () => api<NewRoutesResult>('/new-routes' + qs({ country: country || null, scope, minKm, k: 20 })))
+  const savedQ = useQuery<PotentialRoutesResult>('potential-routes', () => api<PotentialRoutesResult>('/potential-routes'))
   const items = q.data?.items ?? []
-  const [sel, setSel] = useState(0)
-  const row = items[Math.min(sel, Math.max(items.length - 1, 0))]
+  const savedItems = savedQ.data?.items ?? []
+
+  const savedKeys = useMemo(() => {
+    const s = new Set<string>()
+    for (const r of savedItems) {
+      s.add(`${r.from.airportId}-${r.to.airportId}`)
+      s.add(`${r.to.airportId}-${r.from.airportId}`)
+    }
+    return s
+  }, [savedItems])
+
+  const [sel, setSel] = useState<{ src: 'rec' | 'saved'; idx: number }>({ src: 'rec', idx: 0 })
+  const [saving, setSaving] = useState(false)
+  const [deletingKey, setDeletingKey] = useState<string | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearErr, setClearErr] = useState('')
+
+  const row = sel.src === 'saved'
+    ? (savedItems[sel.idx] ?? items[0])
+    : (items[Math.min(sel.idx, Math.max(items.length - 1, 0))] ?? savedItems[0])
   const maxHubs = Math.max(1, ...items.map((i) => i.commonHubs))
+
+  const saveToNeo4j = async () => {
+    setSaving(true)
+    try {
+      const res = await post<SavePotentialRoutesResult>('/potential-routes', {
+        country: country || null,
+        scope,
+        minKm,
+        k: 20,
+      })
+      cacheDrop('stats')
+      savedQ.reload()
+      show({ text: `${num(res.saved)} rute potensial disimpan ke Neo4j (total ${num(res.total)} tersimpan)` })
+    } catch (e) {
+      show({ text: e instanceof ApiError ? e.message : 'Gagal menyimpan rute potensial ke Neo4j' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeOne = async (item: PotentialRouteItem) => {
+    const k = `${item.from.airportId}-${item.to.airportId}`
+    setDeletingKey(k)
+    try {
+      await del(`/potential-routes/${item.from.airportId}/${item.to.airportId}`)
+      cacheDrop('stats')
+      savedQ.reload()
+      show({ text: `Rute potensial ${item.from.code} ↔ ${item.to.code} dihapus dari Neo4j` })
+    } catch (e) {
+      show({ text: e instanceof ApiError ? e.message : 'Gagal menghapus rute potensial' })
+    } finally {
+      setDeletingKey(null)
+    }
+  }
 
   const routes: MapRoute[] = row
     ? [
@@ -88,24 +142,37 @@ function NewRoutes() {
       <div className="input-row">
         <div className="field">
           <label htmlFor="nr-country">Negara (asal atau tujuan)</label>
-          <select id="nr-country" className="select" value={country} onChange={(e) => { setSel(0); set('country', e.target.value) }}>
+          <select id="nr-country" className="select" value={country} onChange={(e) => { setSel({ src: 'rec', idx: 0 }); set('country', e.target.value) }}>
             <option value="">Semua negara</option>
             {COUNTRIES.map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
         </div>
         <div className="field">
           <span className="field-label">Jenis rute</span>
-          <Segmented<Scope> label="Jenis rute" value={scope} onChange={(v) => { setSel(0); set('scope', v === 'all' ? '' : v) }} options={[{ value: 'all', label: 'Semua' }, { value: 'domestic', label: 'Domestik' }, { value: 'international', label: 'Internasional' }]} />
+          <Segmented<Scope> label="Jenis rute" value={scope} onChange={(v) => { setSel({ src: 'rec', idx: 0 }); set('scope', v === 'all' ? '' : v) }} options={[{ value: 'all', label: 'Semua' }, { value: 'domestic', label: 'Domestik' }, { value: 'international', label: 'Internasional' }]} />
         </div>
         <div className="field">
           <label htmlFor="nr-min">Jarak langsung minimal</label>
-          <select id="nr-min" className="select" value={minKm} onChange={(e) => { setSel(0); set('minKm', e.target.value === '300' ? '' : e.target.value) }}>
+          <select id="nr-min" className="select" value={minKm} onChange={(e) => { setSel({ src: 'rec', idx: 0 }); set('minKm', e.target.value === '300' ? '' : e.target.value) }}>
             {[0, 300, 500, 1000].map((v) => <option key={v} value={v}>{v === 0 ? 'Tanpa batas' : `${num(v)} km`}</option>)}
           </select>
         </div>
       </div>
       <div className="grid-2-1">
-        <Block title="Rekomendasi pembukaan rute langsung" flush>
+        <Block
+          title="Rekomendasi pembukaan rute langsung"
+          flush
+          actions={
+            <button
+              className="btn primary"
+              type="button"
+              disabled={saving || q.loading || items.length === 0}
+              onClick={saveToNeo4j}
+            >
+              {saving ? 'Menyimpan…' : 'Simpan ke Neo4j'}
+            </button>
+          }
+        >
           {q.error ? <BlockError error={q.error} what="Rekomendasi rute" onRetry={q.reload} lastOk={q.at} />
             : q.loading && !q.data ? <TableSkeleton rows={8} cols={6} />
             : items.length === 0 ? <p className="block-note">Tidak ada pasangan bandara yang cocok dengan saringan ini.</p>
@@ -122,20 +189,24 @@ function NewRoutes() {
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((i, idx) => (
-                      <tr key={`${i.from.airportId}-${i.to.airportId}`} className={'clickable two' + (row === i ? ' hover' : '')} tabIndex={0} onClick={() => setSel(idx)} onKeyDown={(e) => e.key === 'Enter' && setSel(idx)}>
-                        <td className="muted">{i.rank}</td>
-                        <td>
-                          <span className="mono">{i.from.code}</span> ↔ <span className="mono">{i.to.code}</span>
-                          {' '}<span className={'pill' + (i.domestic ? '' : ' accent')} style={{ height: 20, marginLeft: 4 }}>{i.domestic ? 'Domestik' : 'Internasional'}</span>
-                          <span className="sub">{i.from.city} – {i.to.city}</span>
-                        </td>
-                        <td className="num" style={{ width: 150 }}>{num(i.commonHubs)}<span className="sub mono">{i.hubs.join(' ')}{i.commonHubs > i.hubs.length ? ' …' : ''}</span><Bar value={i.commonHubs / maxHubs} top={idx === 0} /></td>
-                        <td className="num">{km(i.directKm)} km</td>
-                        <td className="num">{km(i.transitKm)} km</td>
-                        <td className="num">{km(i.savingKm)} km<span className="sub">{pct(i.savingPct)}</span></td>
-                      </tr>
-                    ))}
+                    {items.map((i, idx) => {
+                      const isSaved = savedKeys.has(`${i.from.airportId}-${i.to.airportId}`)
+                      return (
+                        <tr key={`${i.from.airportId}-${i.to.airportId}`} className={'clickable two' + (row === i ? ' hover' : '')} tabIndex={0} onClick={() => setSel({ src: 'rec', idx })} onKeyDown={(e) => e.key === 'Enter' && setSel({ src: 'rec', idx })}>
+                          <td className="muted">{i.rank}</td>
+                          <td>
+                            <span className="mono">{i.from.code}</span> ↔ <span className="mono">{i.to.code}</span>
+                            {' '}<span className={'pill' + (i.domestic ? '' : ' accent')} style={{ height: 20, marginLeft: 4 }}>{i.domestic ? 'Domestik' : 'Internasional'}</span>
+                            {isSaved && <span className="pill pos" style={{ height: 20, marginLeft: 4 }}>Tersimpan</span>}
+                            <span className="sub">{i.from.city} – {i.to.city}</span>
+                          </td>
+                          <td className="num" style={{ width: 150 }}>{num(i.commonHubs)}<span className="sub mono">{i.hubs.join(' ')}{i.commonHubs > i.hubs.length ? ' …' : ''}</span><Bar value={i.commonHubs / maxHubs} top={idx === 0} /></td>
+                          <td className="num">{km(i.directKm)} km</td>
+                          <td className="num">{km(i.transitKm)} km</td>
+                          <td className="num">{km(i.savingKm)} km<span className="sub">{pct(i.savingPct)}</span></td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -152,7 +223,107 @@ function NewRoutes() {
           </Block>
         </div>
       </div>
-      <p className="small muted">Ranking ini menunjukkan potensi struktural jaringan, bukan permintaan penumpang. Jarak langsung dihitung Haversine (R = 6.371 km) dari koordinat bandara.</p>
+
+      <Block
+        title={<>Rute potensial tersimpan di Neo4j <span className="mono small muted" style={{ fontWeight: 400 }}>POTENTIAL_ROUTE</span></>}
+        flush
+        actions={
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="small muted">{num(savedItems.length)} rute tersimpan</span>
+            {savedItems.length > 0 && (
+              <button className="btn" type="button" onClick={() => setConfirmClear(true)}>Hapus semua</button>
+            )}
+          </span>
+        }
+      >
+        {savedQ.error ? <BlockError error={savedQ.error} what="Rute potensial tersimpan" onRetry={savedQ.reload} lastOk={savedQ.at} />
+          : savedQ.loading && !savedQ.data ? <TableSkeleton rows={4} cols={7} />
+          : savedItems.length === 0 ? (
+            <p className="block-note">
+              Belum ada rute potensial tersimpan di Neo4j. Klik <b>Simpan ke Neo4j</b> di atas untuk menyimpan hasil rekomendasi Q2 sebagai relasi <span className="mono">POTENTIAL_ROUTE</span> menggunakan <span className="mono">MERGE</span>.
+            </p>
+          ) : (
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Rute potensial tersimpan di Neo4j">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Pasangan bandara</th>
+                    <th className="num">Transit bersama</th>
+                    <th className="num">Jarak langsung</th>
+                    <th className="num">Lewat transit</th>
+                    <th className="num">Hemat jarak</th>
+                    <th>Diperbarui</th>
+                    <th><span className="sr-only">Aksi</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {savedItems.map((i, idx) => {
+                    const rowKey = `${i.from.airportId}-${i.to.airportId}`
+                    return (
+                      <tr key={rowKey} className={'clickable two' + (row === i ? ' hover' : '')} tabIndex={0} onClick={() => setSel({ src: 'saved', idx })} onKeyDown={(e) => e.key === 'Enter' && setSel({ src: 'saved', idx })}>
+                        <td className="muted">{i.rank}</td>
+                        <td>
+                          <span className="mono">{i.from.code}</span> ↔ <span className="mono">{i.to.code}</span>
+                          {' '}<span className={'pill' + (i.domestic ? '' : ' accent')} style={{ height: 20, marginLeft: 4 }}>{i.domestic ? 'Domestik' : 'Internasional'}</span>
+                          <span className="sub">{i.from.city} – {i.to.city}</span>
+                        </td>
+                        <td className="num">{num(i.commonHubs)}<span className="sub mono">{i.hubs.join(' ')}{i.commonHubs > i.hubs.length ? ' …' : ''}</span></td>
+                        <td className="num">{km(i.directKm)} km</td>
+                        <td className="num">{km(i.transitKm)} km</td>
+                        <td className="num">{km(i.savingKm)} km<span className="sub">{pct(i.savingPct)}</span></td>
+                        <td className="mono small">{i.updatedAt ? date(i.updatedAt) : '–'}</td>
+                        <td className="num" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            className="btn"
+                            type="button"
+                            disabled={deletingKey === rowKey}
+                            onClick={() => removeOne(i)}
+                          >
+                            {deletingKey === rowKey ? '…' : 'Hapus'}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+      </Block>
+
+      {confirmClear && (
+        <Dialog
+          title="Hapus semua rute potensial"
+          onClose={() => { setConfirmClear(false); setClearErr('') }}
+          actions={<>
+            <button className="btn" onClick={() => { setConfirmClear(false); setClearErr('') }}>Batal</button>
+            <button
+              className="btn primary"
+              style={{ background: 'var(--negative)', borderColor: 'var(--negative)' }}
+              onClick={async () => {
+                try {
+                  const res = await del<{ deleted: number }>('/potential-routes')
+                  cacheDrop('stats')
+                  setConfirmClear(false)
+                  setClearErr('')
+                  savedQ.reload()
+                  show({ text: `${num(res.deleted)} rute potensial dihapus dari Neo4j` })
+                } catch (e) {
+                  setClearErr(e instanceof ApiError ? e.message : 'Gagal menghapus')
+                }
+              }}
+            >
+              Hapus semua
+            </button>
+          </>}
+        >
+          <p>Hapus seluruh <b>{num(savedItems.length)}</b> relasi <span className="mono">POTENTIAL_ROUTE</span> dari Neo4j? Data bandara dan rute asli (<span className="mono">FLIES_TO</span>) tidak berubah.</p>
+          {clearErr && <p className="small neg" role="alert">{clearErr}</p>}
+        </Dialog>
+      )}
+
+      <p className="small muted">Ranking ini menunjukkan potensi struktural jaringan, bukan permintaan penumpang. Jarak langsung dihitung Haversine (R = 6.371 km) dari koordinat bandara. Penyimpanan memakai relasi terpisah <span className="mono">POTENTIAL_ROUTE</span> dengan <span className="mono">MERGE</span> agar tidak mengubah rute asli <span className="mono">FLIES_TO</span> maupun membuat duplikat.</p>
     </>
   )
 }

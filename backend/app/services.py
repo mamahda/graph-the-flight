@@ -448,6 +448,95 @@ def new_routes(country: str | None, scope: str, min_km: float, k: int) -> dict:
     return {"query": {"country": country, "scope": scope, "minKm": min_km, "k": k}, "items": items}
 
 
+# Simpan hasil Q2 ke Neo4j sebagai relationship POTENTIAL_ROUTE (pakai MERGE agar tidak duplikat).
+Q2_SAVE_POTENTIAL = """
+MATCH (a:Airport)-[r1:FLIES_TO]-(h:Airport)-[r2:FLIES_TO]-(b:Airport)
+WHERE a.airportId < b.airportId AND NOT (a)-[:FLIES_TO]-(b)
+WITH a, b, count(DISTINCT h) AS commonHubs,
+     min(r1.distanceKm + r2.distanceKm) AS transitKm,
+     collect(DISTINCT CASE WHEN h.iata <> '' THEN h.iata ELSE h.icao END) AS hubs
+MATCH (a)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(ca:Country)
+MATCH (b)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(cb:Country)
+WHERE ($country IS NULL OR ca.name = $country OR cb.name = $country)
+  AND ($scope = 'all' OR ($scope = 'domestic' AND ca = cb) OR ($scope = 'international' AND ca <> cb))
+WITH a, b, ca, cb, commonHubs, transitKm, hubs,
+     2 * 6371 * asin(sqrt(sin(radians(b.lat - a.lat) / 2) ^ 2
+       + cos(radians(a.lat)) * cos(radians(b.lat)) * sin(radians(b.lon - a.lon) / 2) ^ 2)) AS directKm
+WHERE directKm >= $minKm
+WITH a, b, commonHubs, hubs[0..5] AS hubs,
+     round(directKm, 1) AS directKm,
+     round(transitKm, 1) AS transitKm,
+     round(transitKm - directKm, 1) AS savingKm,
+     round(100 * (transitKm - directKm) / transitKm, 1) AS savingPct
+ORDER BY commonHubs DESC, savingKm DESC
+LIMIT $k
+MERGE (a)-[r:POTENTIAL_ROUTE]->(b)
+SET r.commonHubs = commonHubs,
+    r.hubs = hubs,
+    r.directKm = directKm,
+    r.transitKm = transitKm,
+    r.savingKm = savingKm,
+    r.savingPct = savingPct,
+    r.updatedAt = datetime()
+RETURN a.airportId AS fromId, b.airportId AS toId
+"""
+
+Q2_LIST_POTENTIAL = """
+MATCH (a:Airport)-[r:POTENTIAL_ROUTE]->(b:Airport)
+OPTIONAL MATCH (a)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(ca:Country)
+OPTIONAL MATCH (b)-[:LOCATED_IN]->(:City)-[:IN_COUNTRY]->(cb:Country)
+RETURN a.airportId AS fromId, b.airportId AS toId,
+       ca.name AS fromCountry, cb.name AS toCountry,
+       r.commonHubs AS commonHubs, coalesce(r.hubs, []) AS hubs,
+       r.directKm AS directKm, r.transitKm AS transitKm,
+       r.savingKm AS savingKm, r.savingPct AS savingPct,
+       toString(r.updatedAt) AS updatedAt
+ORDER BY r.commonHubs DESC, r.savingKm DESC, fromId, toId
+"""
+
+
+def list_potential_routes() -> dict:
+    net = graph.get()
+    rows = db.run(Q2_LIST_POTENTIAL)
+    items = []
+    for i, r in enumerate(rows):
+        if r["fromId"] not in net.airports or r["toId"] not in net.airports:
+            continue
+        items.append({
+            "rank": i + 1,
+            "from": net.brief(r["fromId"]),
+            "to": net.brief(r["toId"]),
+            "domestic": r["fromCountry"] == r["toCountry"],
+            **{key: r[key] for key in ("commonHubs", "hubs", "directKm", "transitKm", "savingKm", "savingPct", "updatedAt")},
+        })
+    return {"total": len(items), "items": items}
+
+
+def save_potential_routes(country: str | None, scope: str, min_km: float, k: int, replace: bool = False) -> dict:
+    if replace:
+        db.write("MATCH ()-[r:POTENTIAL_ROUTE]->() DELETE r RETURN count(r) AS n")
+    rows = db.write(Q2_SAVE_POTENTIAL, country=country, scope=scope, minKm=float(min_km), k=k)
+    reset_stats()
+    data = list_potential_routes()
+    return {"saved": len(rows), **data}
+
+
+def delete_potential_route(from_id: int, to_id: int) -> None:
+    rows = db.write(
+        "MATCH (a:Airport {airportId: $from})-[r:POTENTIAL_ROUTE]-(b:Airport {airportId: $to}) DELETE r RETURN count(r) AS n",
+        **{"from": from_id, "to": to_id},
+    )
+    if not rows or rows[0]["n"] == 0:
+        raise ApiError(404, "POTENTIAL_ROUTE_NOT_FOUND", "Rute potensial tidak ditemukan di database")
+    reset_stats()
+
+
+def clear_potential_routes() -> int:
+    rows = db.write("MATCH ()-[r:POTENTIAL_ROUTE]->() DELETE r RETURN count(r) AS n")
+    reset_stats()
+    return rows[0]["n"] if rows else 0
+
+
 # ---------------------------------------------------------------- Q4: ketergantungan negara pada hub
 
 # Indikator 1: porsi tujuan internasional yang hanya dilayani satu bandara di negara itu.

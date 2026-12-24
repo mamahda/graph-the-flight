@@ -17,7 +17,8 @@ const intOr = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null)
 /** Batas transit yang bisa dipilih; server menolak di atas 3. */
 const TRANSITS = [0, 1, 2, 3]
 const DEFAULT_TRANSIT = 2
-const transitOf = (v: string | null) => (v != null && TRANSITS.includes(Number(v)) && v !== '' ? Number(v) : DEFAULT_TRANSIT)
+type Transit = number | 'unlimited'
+const transitOf = (v: string | null): Transit => v === 'unlimited' ? v : (v != null && TRANSITS.includes(Number(v)) && v !== '' ? Number(v) : DEFAULT_TRANSIT)
 const transitLabel = (t: number) => (t === 0 ? 'Langsung saja' : `Maks. ${t} transit`)
 /** Strip dirender bertahap supaya ribuan rute tidak membekukan halaman. */
 const CHUNK = 60
@@ -33,7 +34,7 @@ export default function RoutesPage() {
   const [from, setFrom] = useState<number | null>(intOr(params.get('from')))
   const [to, setTo] = useState<number | null>(intOr(params.get('to')))
   const [by, setBy] = useState<By>((params.get('by') as By) === 'distance' ? 'distance' : 'hops')
-  const [transit, setTransit] = useState<number>(transitOf(params.get('transit')))
+  const [transit, setTransit] = useState<Transit>(transitOf(params.get('transit')))
   const [sel, setSel] = useState(0)
   const [shown, setShown] = useState(CHUNK)
   const listRef = useRef<HTMLDivElement>(null)
@@ -51,7 +52,7 @@ export default function RoutesPage() {
   const pBy = params.get('by') === 'distance' ? 'distance' : 'hops'
   const pT = transitOf(params.get('transit'))
   const key = run && pf && pt && pf !== pt ? `routes:${pf}:${pt}:${pBy}:t${pT}` : null
-  const q = useQuery<RoutesResult>(key, () => api<RoutesResult>('/routes' + qs({ from: pf, to: pt, by: pBy, maxTransit: pT })))
+  const q = useQuery<RoutesResult>(key, () => api<RoutesResult>('/routes' + qs({ from: pf, to: pt, by: pBy, maxTransit: pT === 'unlimited' ? null : pT, k: pT === 'unlimited' ? 5 : null })))
   const hubsKey = key ? `hubs:${pf}:${pt}` : null
   const hubs = useQuery<{ items: TransitHub[] }>(hubsKey, () => api('/transit-hubs' + qs({ from: pf, to: pt })))
   useEffect(() => {
@@ -103,7 +104,7 @@ export default function RoutesPage() {
       ? <>Tidak ada rute dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{d.destination.code}</span>{d.fewestTransit != null
         ? <> dengan {pT === 0 ? 'penerbangan langsung' : `maksimal ${pT} transit`}. Rute tersingkat butuh <b>{d.fewestTransit} transit</b>{d.fewestTransit > TRANSITS[TRANSITS.length - 1] ? ', di atas batas yang bisa dipilih' : ''}.</>
         : <> dalam data historis.</>}</>
-      : <><b>{num(d.found)}{d.truncated ? '+' : ''} rute</b> {pT === 0 ? 'langsung' : <>dengan maksimal {pT} transit</>}{counts && d.byTransit!.length > 1 ? <> ({counts})</> : ''}. Terbaik: <b>{best.transit === 0 ? 'langsung' : `${best.transit} transit`}</b>, <b>{km(best.totalKm)} km</b>{best.transit > 0 && <> lewat <span className="mono">{best.airports.slice(1, -1).map((a) => a.code).join(', ')}</span></>}.</>
+      : <><b>{num(d.found)}{d.truncated ? '+' : ''} rute</b> {pT === 'unlimited' ? <>terbaik (maks. 5 hasil)</> : pT === 0 ? 'langsung' : <>dengan maksimal {pT} transit</>}{counts && d.byTransit!.length > 1 ? <> ({counts})</> : ''}. Terbaik: <b>{best.transit === 0 ? 'langsung' : `${best.transit} transit`}</b>, <b>{km(best.totalKm)} km</b>{best.transit > 0 && <> lewat <span className="mono">{best.airports.slice(1, -1).map((a) => a.code).join(', ')}</span></>}.</>
     : q.loading ? <Skel w={380} /> : null
 
   return (
@@ -132,8 +133,9 @@ export default function RoutesPage() {
         </div>
         <div className="field">
           <label htmlFor="transit">Transit</label>
-          <select id="transit" className="select" value={transit} onChange={(e) => setTransit(Number(e.target.value))}>
+          <select id="transit" className="select" value={transit} onChange={(e) => setTransit(transitOf(e.target.value))}>
             {TRANSITS.map((v) => <option key={v} value={v}>{transitLabel(v)}</option>)}
+            <option value="unlimited">Tanpa batas transit (Top 5)</option>
           </select>
           <span className="field-error" />
         </div>

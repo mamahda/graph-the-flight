@@ -12,6 +12,7 @@ const CONTENTS: [kind: 'label' | 'rel', key: string, name: string][] = [
   ['label', 'Airline', 'Maskapai'],
   ['label', 'AircraftType', 'Jenis pesawat'],
   ['rel', 'FLIES_TO', 'Koneksi langsung antar bandara'],
+  ['rel', 'POTENTIAL_ROUTE', 'Rute potensial tersimpan'],
   ['label', 'RouteRecord', 'Rute per maskapai'],
   ['label', 'DisruptionScenario', 'Skenario tersimpan'],
 ]
