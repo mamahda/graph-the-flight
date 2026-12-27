@@ -32,7 +32,7 @@ cd frontend && npm install && npm run dev                # Vite di :8048, /api d
 docker compose -f docker-compose.dev.yml run --rm --no-deps backend pytest
 ```
 
-Test memakai database terpisah `rsbptest` (dibuat otomatis) berisi graph uji A–X–B, A–Y–B, dan bintang (`backend/tests/fixtures.cypher`). Database `neo4j` tidak disentuh. Cakupan: TC-01 s.d. TC-17 dari PRD + Q2, Q4, Q5, Q8 (daftar final), bandara transit, ranking dampak, skenario, batas parameter. TC-18 (Neo4j mati) diuji manual, lihat `docs/demo-checklist.md`.
+Test memakai database terpisah `rsbptest` (dibuat otomatis) berisi graph uji A–X–B, A–Y–B, dan bintang (`backend/tests/fixtures.cypher`). Database `neo4j` tidak disentuh. Cakupan: TC-01 s.d. TC-17 dari PRD + Q2, Q4, Q5, Q8, Q10 (daftar final), bandara transit, ranking dampak, skenario, batas parameter. TC-18 (Neo4j mati) diuji manual, lihat `docs/demo-checklist.md`.
 
 ## Struktur
 
@@ -42,7 +42,7 @@ backend/app/services.py   kueri Q1–Q8 final (Cypher + GDS), fitur pendukung, s
 backend/app/graph.py      salinan jaringan di memori: detail rute, R0/R1 (BFS), isolasi
 backend/app/db.py         driver, timeout 15 s, pemetaan error, projection GDS sementara
 backend/tests/            pytest TC-01..TC-17
-frontend/src/pages/       8 halaman: Dashboard, Rute, Bandara, Simulasi, Analisis (Q2, Q4, Q5, Q8), Detail bandara, Skenario, Tentang data
+frontend/src/pages/       8 halaman: Dashboard, Rute, Bandara (Q3, Q10), Simulasi, Analisis (Q2, Q4, Q5, Q8), Detail bandara, Skenario, Tentang data
 frontend/src/components/  Shell, MapView, RouteStrip, KpiStrip, AirportCombobox, ChipInput, Dialog
 etl/etl.py                ETL OpenFlights -> Neo4j (hasil identik dengan dump), lihat etl/README.md
 docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangkapan layar
@@ -62,9 +62,10 @@ docs/                     verifikasi data, Cypher Q1–Q8, checklist demo, tangk
 | `POST /simulate {closed, from?, to?, by?}` | Q6 reachability + WCC (dan rute pengganti) |
 | `GET /single-airline-routes?country=&airline=&sort=&page=&size=` | Q7 rute satu maskapai |
 | `GET /aircraft-types?minKm=&international=&strategic=&k=` | Q8 jenis pesawat |
+| `GET/POST/DELETE /hubs` | Q10 node Hub (10 bandara dengan tujuan langsung terbanyak) |
 | `GET /transit-hubs?from=&to=` | pendukung Q1: bandara transit |
 | `GET /impact-ranking?candidates=` | pendukung Q3/Q6: ranking dampak penutupan |
-| `GET/POST /scenarios` · `DELETE /scenarios/{id}` | skenario (satu-satunya penulisan ke DB) |
+| `GET/POST /scenarios` · `DELETE /scenarios/{id}` | skenario |
 | `GET /health` · `GET /stats` · `GET /summary` | operasional, Tentang data, Dashboard |
 
 Semua response membawa `meta.dataset`; error berbentuk `{"error": {"code", "message", "details"}}` dengan kode INVALID_PARAM, SAME_AIRPORT, AIRPORT_NOT_FOUND, DB_UNAVAILABLE, GDS_UNAVAILABLE, QUERY_TIMEOUT.

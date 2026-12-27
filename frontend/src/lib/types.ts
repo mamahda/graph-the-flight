@@ -281,6 +281,20 @@ export interface SubstituteResult {
   items: SubstituteItem[]
 }
 
+/* ---------- Q10: node Hub ---------- */
+export interface HubItem extends AirportBrief {
+  rank: number
+  destinationCount: number
+  betweenness: number | null
+  destinations: (AirportBrief & { distanceKm: number })[]
+}
+
+export interface HubsResult {
+  total: number
+  serves: number
+  items: HubItem[]
+}
+
 /* ---------- Q8: jenis pesawat ---------- */
 export interface AircraftItem {
   rank: number

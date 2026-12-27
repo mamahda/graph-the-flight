@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Bar, Block, BlockError, PageHead, QTag, TableSkeleton } from '../components/Block'
 import { Segmented } from '../components/Controls'
 import { IconReload } from '../components/Icons'
@@ -9,14 +9,28 @@ import { api, qs } from '../lib/api'
 import { num, time } from '../lib/format'
 import { cacheDrop, useQuery } from '../lib/state'
 import type { CriticalResult } from '../lib/types'
+import Hubs from './Hubs'
 
 export const COUNTRIES = ['Brunei', 'Cambodia', 'Indonesia', 'Laos', 'Malaysia', 'Myanmar', 'Philippines', 'Singapore', 'Thailand', 'Timor-Leste', 'Vietnam']
 type Sort = 'transit' | 'tujuan'
 /** Jaringan berisi ~200 bandara; satu permintaan sudah memuat semuanya beserta skor transit. */
 const ALL = 500
 
+export default function Airports({ tab }: { tab: 'daftar' | 'hub' }) {
+  return (
+    <>
+      <PageHead title={<>Bandara <QTag q="Q3" /></>} />
+      <nav className="tabs" aria-label="Tampilan bandara">
+        <Link to="/app/bandara" className={tab === 'daftar' ? 'active' : ''} aria-current={tab === 'daftar' ? 'page' : undefined}>Daftar bandara</Link>
+        <Link to="/app/bandara/hub" className={tab === 'hub' ? 'active' : ''} aria-current={tab === 'hub' ? 'page' : undefined}>Node Hub</Link>
+      </nav>
+      {tab === 'daftar' ? <AirportList /> : <Hubs />}
+    </>
+  )
+}
+
 /** Satu daftar bandara: semua bandara, diurutkan menurut skor transit (bandara kritis di atas). */
-export default function Airports() {
+function AirportList() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const country = params.get('country') || ''
@@ -42,7 +56,6 @@ export default function Airports() {
 
   return (
     <>
-      <PageHead title={<>Bandara <QTag q="Q3" /></>} />
       <div className="input-row">
         <div className="field">
           <label htmlFor="country">Negara</label>

@@ -162,7 +162,7 @@ def single_airline_routes(
     return ok(services.single_airline_routes(country or None, airline, sort, page, size))
 
 
-# ---------------------------------------------------------------- Q2, Q4, Q5, Q8
+# ---------------------------------------------------------------- Q2, Q4, Q5, Q8, Q10
 @app.get("/new-routes")
 def new_routes(
     country: str | None = None,
@@ -225,6 +225,21 @@ def aircraft_types(
     k: Annotated[int, Query(ge=1, le=50)] = 15,
 ):
     return ok(services.aircraft_types(min_km, international, strategic, k))
+
+
+@app.get("/hubs")
+def hubs():
+    return ok(services.list_hubs())
+
+
+@app.post("/hubs", status_code=201)
+def save_hubs():
+    return ok(services.save_hubs())
+
+
+@app.delete("/hubs")
+def clear_hubs():
+    return ok({"deleted": services.clear_hubs()})
 
 
 # ---------------------------------------------------------------- skenario

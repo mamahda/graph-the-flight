@@ -755,6 +755,80 @@ def aircraft_types(min_km: float, international: bool, strategic: bool, k: int) 
     }
 
 
+# ---------------------------------------------------------------- Q10: node Hub dari bandara dengan tujuan langsung terbanyak
+
+# Hasil hitungan disimpan sebagai node Hub (Airport-ACTS_AS->Hub-SERVES->Airport). MERGE agar tidak duplikat.
+Q10_SAVE_HUBS = """
+MATCH (a:Airport)-[:FLIES_TO]->(b:Airport)
+WITH a, count(b) AS jumlahTujuan
+ORDER BY jumlahTujuan DESC
+LIMIT 10
+MERGE (h:Hub {hubId: a.airportId})
+SET h.name = a.name, h.iata = a.iata, h.destinationCount = jumlahTujuan
+MERGE (a)-[:ACTS_AS]->(h)
+RETURN h.hubId AS hubId
+"""
+
+Q10_SAVE_SERVES = """
+MATCH (h:Hub)<-[:ACTS_AS]-(a:Airport)-[f:FLIES_TO]->(b:Airport)
+MERGE (h)-[s:SERVES]->(b)
+SET s.distanceKm = f.distanceKm
+RETURN count(s) AS n
+"""
+
+Q10_SAVE_BETWEENNESS = """
+CALL gds.betweenness.stream($graph)
+YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS a, score
+MATCH (a)-[:ACTS_AS]->(h:Hub)
+SET h.betweenness = round(score, 1)
+RETURN count(h) AS n
+"""
+
+Q10_LIST_HUBS = """
+MATCH (a:Airport)-[:ACTS_AS]->(h:Hub)
+OPTIONAL MATCH (h)-[s:SERVES]->(b:Airport)
+WITH a, h, s, b
+ORDER BY s.distanceKm DESC
+WITH a, h, collect(CASE WHEN b IS NULL THEN null ELSE {airportId: b.airportId, distanceKm: s.distanceKm} END) AS destinations
+RETURN a.airportId AS airportId, h.destinationCount AS destinationCount, h.betweenness AS betweenness, destinations
+ORDER BY destinationCount DESC, betweenness DESC, airportId
+"""
+
+
+def list_hubs() -> dict:
+    net = graph.get()
+    rows = [r for r in db.run(Q10_LIST_HUBS) if r["airportId"] in net.airports]
+    items = []
+    for i, r in enumerate(rows):
+        items.append({
+            "rank": i + 1,
+            **net.brief(r["airportId"]),
+            "destinationCount": r["destinationCount"],
+            "betweenness": r["betweenness"],
+            "destinations": [
+                {**net.brief(d["airportId"]), "distanceKm": d["distanceKm"]}
+                for d in r["destinations"] if d["airportId"] in net.airports
+            ],
+        })
+    return {"total": len(items), "serves": sum(len(i["destinations"]) for i in items), "items": items}
+
+
+def save_hubs() -> dict:
+    db.ensure_base_graph()  # gagal lebih dulu bila GDS tidak ada, sebelum ada node yang ditulis
+    db.write(Q10_SAVE_HUBS)
+    db.write(Q10_SAVE_SERVES)
+    db.write(Q10_SAVE_BETWEENNESS, graph=config.BASE_GRAPH)
+    reset_stats()
+    return list_hubs()
+
+
+def clear_hubs() -> int:
+    rows = db.write("MATCH (h:Hub) DETACH DELETE h RETURN count(h) AS n")
+    reset_stats()
+    return rows[0]["n"] if rows else 0
+
+
 def list_scenarios() -> list[dict]:
     rows = db.run("""
         MATCH (s:DisruptionScenario)
