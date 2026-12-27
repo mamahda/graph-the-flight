@@ -15,6 +15,7 @@ const CONTENTS: [kind: 'label' | 'rel', key: string, name: string][] = [
   ['rel', 'POTENTIAL_ROUTE', 'Rute potensial tersimpan'],
   ['label', 'RouteRecord', 'Rute per maskapai'],
   ['label', 'DisruptionScenario', 'Skenario tersimpan'],
+  ['label', 'Hub', 'Hub tersimpan'],
 ]
 
 const COUNTRY_ID: Record<string, string> = {

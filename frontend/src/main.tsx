@@ -27,7 +27,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Summary /> },
       { path: 'rute', element: <RoutesPage /> },
-      { path: 'bandara', element: <Airports /> },
+      { path: 'bandara', element: <Airports tab="daftar" /> },
+      { path: 'bandara/hub', element: <Airports tab="hub" /> },
       { path: 'kritis', element: <Navigate to="/app/bandara" replace /> },
       { path: 'ketergantungan', element: <Navigate to="/app/rute?list=satu" replace /> },
       { path: 'simulasi', element: <Simulation tab="single" /> },

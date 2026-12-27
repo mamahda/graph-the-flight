@@ -1,4 +1,4 @@
-"""Kueri Q2, Q4, Q5, Q8 dari daftar pertanyaan final. ID bandara uji: lihat fixtures.cypher."""
+"""Kueri Q2, Q4, Q5, Q8, Q10 dari daftar pertanyaan final. ID bandara uji: lihat fixtures.cypher."""
 from .test_tc import H, X, get
 
 
@@ -139,3 +139,38 @@ def test_existing_counts_unchanged(client, admin_session):
     # Data tambahan fixture (Region, AircraftType, USES) tidak mengubah jaringan bandara.
     row = admin_session.run("MATCH (a:Airport) WITH count(a) AS a MATCH ()-[f:FLIES_TO]->() RETURN a, count(f) AS f").single().data()
     assert row == {"a": 12, "f": 15}
+
+
+def test_q10_save_list_clear_hubs(client, admin_session):
+    count = "MATCH (h:Hub) WITH count(h) AS n OPTIONAL MATCH ()-[r:ACTS_AS|SERVES]->() RETURN n, count(r) AS r"
+    try:
+        _, j = get(client, "/hubs")
+        assert j["data"] == {"total": 0, "serves": 0, "items": []}
+
+        # Fixture: 10 bandara punya rute keluar, dengan total 15 FLIES_TO.
+        r = client.post("/hubs")
+        assert r.status_code == 201
+        d = r.json()["data"]
+        assert d["total"] == 10 and d["serves"] == 15
+        first = d["items"][0]
+        assert first["code"] == "HHH" and first["destinationCount"] == 4
+        assert {x["code"] for x in first["destinations"]} == {"LA1", "LA2", "LA3", "LA4"}
+        assert all(i["destinationCount"] == len(i["destinations"]) for i in d["items"])
+        # Skor yang disimpan sama dengan hasil Q3.
+        _, crit = get(client, "/critical", top=500)
+        scores = {i["airportId"]: round(i["score"], 1) for i in crit["data"]["items"]}
+        assert all(i["betweenness"] == scores[i["airportId"]] for i in d["items"])
+
+        # Jalankan ulang: MERGE tidak boleh membuat node atau relasi duplikat.
+        assert client.post("/hubs").status_code == 201
+        row = admin_session.run(count).single()
+        assert row["n"] == 10 and row["r"] == 25
+
+        # Hapus semua Hub, FLIES_TO tetap utuh.
+        rd = client.delete("/hubs")
+        assert rd.status_code == 200 and rd.json()["data"]["deleted"] == 10
+        assert admin_session.run("MATCH ()-[r:FLIES_TO]->() RETURN count(r) AS n").single()["n"] == 15
+        _, j = get(client, "/hubs")
+        assert j["data"]["total"] == 0
+    finally:
+        client.delete("/hubs")

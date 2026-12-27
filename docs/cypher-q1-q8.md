@@ -250,6 +250,38 @@ LIMIT $k;
 
 Contoh (antarnegara, ≥ 1.500 km): 224 catatan rute pada 100 koneksi; Airbus A320 163 (72,8%), A319 38 (17,0%), Boeing 737-800 28 (12,5%), A321/A330-300/777-200 masing-masing 8. Dengan filter 10 bandara kritis: 222 catatan, urutan sama.
 
+## Q10 Node Hub berdasarkan tujuan langsung (Raditya)
+
+Sepuluh bandara dengan tujuan langsung terbanyak disimpan sebagai node `Hub`. Endpoint: `POST /hubs` (simpan), `GET /hubs` (baca), `DELETE /hubs` (hapus). `$graph` = projection `air`.
+
+```cypher
+// 1. Node Hub, properti, dan relasi ACTS_AS
+MATCH (a:Airport)-[:FLIES_TO]->(b:Airport)
+WITH a, count(b) AS jumlahTujuan
+ORDER BY jumlahTujuan DESC
+LIMIT 10
+MERGE (h:Hub {hubId: a.airportId})
+SET h.name = a.name, h.iata = a.iata, h.destinationCount = jumlahTujuan
+MERGE (a)-[:ACTS_AS]->(h);
+
+// 2. Relasi SERVES ke bandara tujuan
+MATCH (h:Hub)<-[:ACTS_AS]-(a:Airport)-[f:FLIES_TO]->(b:Airport)
+MERGE (h)-[s:SERVES]->(b)
+SET s.distanceKm = f.distanceKm;
+
+// 3. Skor betweenness (GDS)
+CALL gds.betweenness.stream($graph)
+YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS a, score
+MATCH (a)-[:ACTS_AS]->(h:Hub)
+SET h.betweenness = round(score, 1);
+
+// Hapus semua Hub (Airport dan FLIES_TO tidak berubah)
+MATCH (h:Hub) DETACH DELETE h;
+```
+
+Contoh: 10 Hub, 10 ACTS_AS, 348 SERVES. Tujuan langsung: KUL 48 · SIN 47 · MNL 44 · CGK 42 · DMK 35 · BKK 31 · SGN 27 · DPS 25 · HAN 25 · CEB 24. Betweenness tertinggi: MNL 10.724,6.
+
 ## Simpan skenario (relasi AFFECTS)
 
 ```cypher
