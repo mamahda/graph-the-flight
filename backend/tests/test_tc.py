@@ -212,3 +212,38 @@ def test_all_routes_within_transit_limit(client):
     assert [codes(r) for r in j["data"]["routes"]] == [["AAA", "YYY", "BBB"]]
 
     assert client.get("/routes", params={"from": A, "to": B, "maxTransit": 4}).status_code == 400
+
+
+def test_transit_destinations_rerouted_and_unreachable(client):
+    # AAA → XXX → BBB: bila XXX ditutup, BBB dialihkan lewat YYY (+100 km)
+    r, j = get(client, "/transit-destinations", **{"from": A, "transit": X})
+    assert r.status_code == 200
+    d = j["data"]
+    assert d["status"] == "OK"
+    assert d["summary"] == {"total": 1, "unreachable": 0, "rerouted": 1, "directAvailable": 0}
+    item = d["items"][0]
+    assert item["destination"]["code"] == "BBB"
+    assert item["status"] == "REROUTED"
+    assert codes(item["normal"]) == ["AAA", "XXX", "BBB"]
+    assert codes(item["after"]) == ["AAA", "YYY", "BBB"]
+    assert item["delta"] == {"transit": 0, "km": 100.0}
+
+    # LA1 → HHH → LA2, LA3, LA4: bila HHH ditutup, semua daun lain terputus (LA1 sendiri tidak ikut)
+    r, j = get(client, "/transit-destinations", **{"from": L1, "transit": H})
+    assert r.status_code == 200
+    d = j["data"]
+    assert d["status"] == "OK"
+    assert d["summary"] == {"total": 3, "unreachable": 3, "rerouted": 0, "directAvailable": 0}
+    assert {i["destination"]["code"] for i in d["items"]} == {"LA2", "LA3", "LA4"}
+    assert all(i["status"] == "UNREACHABLE" and i["after"] is None and i["delta"] is None for i in d["items"])
+
+    # Tidak ada rute langsung dari asal ke transit
+    r, j = get(client, "/transit-destinations", **{"from": A, "transit": E})
+    assert r.status_code == 200
+    assert j["data"]["status"] == "NO_TRANSIT_LINK" and j["data"]["items"] == []
+
+    # Validasi asal == transit dan airportId tidak ditemukan
+    r, j = get(client, "/transit-destinations", **{"from": A, "transit": A})
+    assert r.status_code == 400 and j["error"]["code"] == "SAME_AIRPORT"
+    r, j = get(client, "/transit-destinations", **{"from": 99999, "transit": A})
+    assert r.status_code == 404 and j["error"]["code"] == "AIRPORT_NOT_FOUND"

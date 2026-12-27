@@ -115,6 +115,27 @@ export interface SimulationResult {
   computedAt: string
 }
 
+export type TransitDestStatus = 'UNREACHABLE' | 'REROUTED' | 'DIRECT_AVAILABLE'
+
+export interface TransitDestItem {
+  destination: AirportBrief
+  hasDirect: boolean
+  status: TransitDestStatus
+  normal: Route
+  after: Route | null
+  delta: { transit: number; km: number } | null
+}
+
+export interface TransitDestinationsResult {
+  status: 'OK' | 'NO_TRANSIT_LINK' | 'NO_DESTINATIONS'
+  origin: AirportBrief
+  transit: AirportBrief
+  summary: { total: number; unreachable: number; rerouted: number; directAvailable: number }
+  items: TransitDestItem[]
+  message: string | null
+  computedAt: string
+}
+
 export interface ImpactItem extends AirportBrief {
   R0: number
   R1: number

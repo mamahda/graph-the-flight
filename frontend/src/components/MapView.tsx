@@ -36,6 +36,8 @@ interface Props {
   /** Bandara yang harus masuk bingkai peta. */
   fit?: number[]
   focusId?: number | null
+  /** Tampilkan label permanen di semua titik rute. Matikan saat menggambar puluhan rute sekaligus. */
+  labelRouteNodes?: boolean
   legend?: RouteKind[] | 'status'
   label?: string
 }
@@ -117,7 +119,7 @@ const closedIcon = L.divIcon({
   iconAnchor: [9, 9],
 })
 
-export function MapView({ height = 'normal', airportIds, edges = 'all', routes = [], closed = [], isolated = [], marked = [], sizeBy, hoverId, onHover, fit, focusId, legend, label = 'Peta jaringan penerbangan' }: Props) {
+export function MapView({ height = 'normal', airportIds, edges = 'all', routes = [], closed = [], isolated = [], marked = [], sizeBy, hoverId, onHover, fit, focusId, labelRouteNodes = true, legend, label = 'Peta jaringan penerbangan' }: Props) {
   const { net, byId, error: netError, reload: reloadNet } = useNetwork()
   const navigate = useNavigate()
   const h = typeof height === 'number' ? height : undefined
@@ -160,7 +162,7 @@ export function MapView({ height = 'normal', airportIds, edges = 'all', routes =
   })
 
   const routeIds = new Set(routes.flatMap((r) => r.ids))
-  const labelIds = new Set([...routeIds, ...closed, ...marked, ...(hoverId ? [hoverId] : [])])
+  const labelIds = new Set([...(labelRouteNodes ? routeIds : []), ...closed, ...marked, ...(hoverId ? [hoverId] : [])])
 
   const fitPoints = useMemo(() => {
     const ids = fit ?? (routes.length ? [...routeIds] : closed.length ? closed : [])
