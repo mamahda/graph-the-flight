@@ -31,6 +31,7 @@ const router = createBrowserRouter([
       { path: 'kritis', element: <Navigate to="/app/bandara" replace /> },
       { path: 'ketergantungan', element: <Navigate to="/app/rute?list=satu" replace /> },
       { path: 'simulasi', element: <Simulation tab="single" /> },
+      { path: 'simulasi/transit', element: <Simulation tab="transit" /> },
       { path: 'simulasi/ranking', element: <Simulation tab="ranking" /> },
       { path: 'bandara/:airportId', element: <AirportPage /> },
       { path: 'analisis', element: <Navigate to="/app/analisis/rute-baru" replace /> },
@@ -44,7 +45,7 @@ const router = createBrowserRouter([
     ],
   },
   // Tautan lama sebelum aplikasi pindah ke /app
-  ...['rute', 'kritis', 'simulasi', 'simulasi/ranking', 'ketergantungan', 'bandara/:airportId', 'skenario', 'data'].map((p) => ({ path: '/' + p, element: <LegacyRedirect /> })),
+  ...['rute', 'kritis', 'simulasi', 'simulasi/transit', 'simulasi/ranking', 'ketergantungan', 'bandara/:airportId', 'skenario', 'data'].map((p) => ({ path: '/' + p, element: <LegacyRedirect /> })),
 ])
 
 createRoot(document.getElementById('root')!).render(

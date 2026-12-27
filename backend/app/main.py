@@ -118,6 +118,11 @@ def transit_hubs(from_: Annotated[int, Query(alias="from", ge=0)], to: AirportId
     return ok(services.transit_hubs(from_, to))
 
 
+@app.get("/transit-destinations")
+def transit_destinations(from_: Annotated[int, Query(alias="from", ge=0)], transit: AirportId):
+    return ok(services.transit_destinations(from_, transit))
+
+
 # ---------------------------------------------------------------- Q3
 @app.get("/critical")
 def critical(

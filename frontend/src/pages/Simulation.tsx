@@ -1,33 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AirportCombobox } from '../components/AirportCombobox'
 import { Bar, Block, BlockError, PageHead, QTag, Skel, TableSkeleton } from '../components/Block'
-import { ChipInput, Dialog } from '../components/Controls'
+import { ChipInput, Dialog, Segmented } from '../components/Controls'
 import { KpiStrip } from '../components/Kpi'
 import { MapView, type MapRoute } from '../components/MapView'
 import { RouteStrip } from '../components/RouteStrip'
 import { Term, TIPS } from '../components/Term'
 import { api, ApiError, post, qs } from '../lib/api'
-import { num, pct, signed, time } from '../lib/format'
+import { num, pct, place, signed, time } from '../lib/format'
 import { cacheDrop, cacheGet, cacheSet, useNetwork, useQuery, useToast } from '../lib/state'
-import type { CriticalResult, ImpactResult, Scenario, SimulationResult } from '../lib/types'
+import type { CriticalResult, ImpactResult, Scenario, SimulationResult, TransitDestItem, TransitDestStatus, TransitDestinationsResult } from '../lib/types'
 
 const ids = (v: string | null) => (v || '').split(',').filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 5)
 const intOr = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null)
 let lastSearch = ''
+let lastTransitSearch = ''
 
-export default function Simulation({ tab }: { tab: 'single' | 'ranking' }) {
+export default function Simulation({ tab }: { tab: 'single' | 'transit' | 'ranking' }) {
   return (
     <>
-      {tab === 'single' ? <Single /> : <Ranking />}
+      {tab === 'single' ? <Single /> : tab === 'transit' ? <TransitReach /> : <Ranking />}
     </>
   )
 }
 
-function SimTabs({ tab }: { tab: 'single' | 'ranking' }) {
+function SimTabs({ tab }: { tab: 'single' | 'transit' | 'ranking' }) {
   return (
     <nav className="tabs" aria-label="Mode simulasi">
       <Link to={lastSearch ? `/app/simulasi?${lastSearch}` : '/app/simulasi'} className={tab === 'single' ? 'active' : ''} aria-current={tab === 'single' ? 'page' : undefined}>Satu skenario</Link>
+      <Link to={lastTransitSearch ? `/app/simulasi/transit?${lastTransitSearch}` : '/app/simulasi/transit'} className={tab === 'transit' ? 'active' : ''} aria-current={tab === 'transit' ? 'page' : undefined}>Jangkauan transit</Link>
       <Link to="/app/simulasi/ranking" className={tab === 'ranking' ? 'active' : ''} aria-current={tab === 'ranking' ? 'page' : undefined}>Ranking dampak</Link>
     </nav>
   )
@@ -266,6 +268,332 @@ function SaveDialog({ result, from, to, onClose, onSaved }: { result: Simulation
       <p className="small muted">Bandara ditutup: <span className="mono">{codes}</span> · konektivitas hilang {pct(result.reachability.lossPct)}</p>
       {err && <p className="small neg" role="alert">{err}</p>}
     </Dialog>
+  )
+}
+
+/* ------------------------------------------------------------------ jangkauan transit */
+type TransitFilter = 'all' | TransitDestStatus
+type MapScope = 'selected' | 'all'
+
+function statusLabel(s: TransitDestStatus) {
+  if (s === 'UNREACHABLE') return 'Terputus'
+  if (s === 'REROUTED') return 'Dialihkan'
+  return 'Langsung'
+}
+
+function statusPill(item: TransitDestItem) {
+  if (item.status === 'UNREACHABLE') return <span className="pill neg">Terputus</span>
+  if (item.status === 'DIRECT_AVAILABLE') return <span className="pill pos">Langsung tersedia</span>
+  const d = item.delta
+  return (
+    <span className="pill accent">
+      {d ? (d.transit === 0 && d.km === 0 ? 'Jalur lain, jarak sama' : `${signed(d.transit, 'transit')}, ${signed(d.km, 'km')}`) : 'Dialihkan'}
+    </span>
+  )
+}
+
+function TransitReach() {
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (!params.get('from') && !params.get('transit') && lastTransitSearch) {
+      setParams(new URLSearchParams(lastTransitSearch), { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const [from, setFrom] = useState<number | null>(intOr(params.get('from')))
+  const [transit, setTransit] = useState<number | null>(intOr(params.get('transit')))
+  const [statusFilter, setStatusFilter] = useState<TransitFilter>('all')
+  const [search, setSearch] = useState('')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [hoverId, setHoverId] = useState<number | null>(null)
+  const [mapScope, setMapScope] = useState<MapScope>('selected')
+
+  useEffect(() => {
+    setFrom(intOr(params.get('from')))
+    setTransit(intOr(params.get('transit')))
+  }, [params])
+
+  const pf = intOr(params.get('from'))
+  const pt = intOr(params.get('transit'))
+  const run = params.get('run') === '1' && pf != null && pt != null && pf !== pt
+  const key = run ? `transit-dest:${pf}:${pt}` : null
+  const q = useQuery<TransitDestinationsResult>(key, () => api<TransitDestinationsResult>('/transit-destinations' + qs({ from: pf, transit: pt })))
+  useEffect(() => { if (run) lastTransitSearch = params.toString() }, [run, params])
+
+  const samePair = from != null && from === transit
+  const canRun = from != null && transit != null && !samePair
+  const submit = () => {
+    if (!canRun) return
+    setParams({ from: String(from), transit: String(transit), run: '1' })
+  }
+  const clear = () => {
+    setFrom(null)
+    setTransit(null)
+    setStatusFilter('all')
+    setSearch('')
+    setSelectedId(null)
+    lastTransitSearch = ''
+    setParams({})
+  }
+  const dirty = from != null || transit != null || run
+
+  const d = q.data
+  const filtered = useMemo(() => {
+    const list = d?.items ?? []
+    const needle = search.trim().toLowerCase()
+    return list.filter((it) => {
+      if (statusFilter !== 'all' && it.status !== statusFilter) return false
+      if (!needle) return true
+      const a = it.destination
+      return (
+        a.code.toLowerCase().includes(needle) ||
+        a.name.toLowerCase().includes(needle) ||
+        (a.city ?? '').toLowerCase().includes(needle) ||
+        (a.country ?? '').toLowerCase().includes(needle)
+      )
+    })
+  }, [d, statusFilter, search])
+
+  const selected = filtered.find((it) => it.destination.airportId === selectedId) ?? filtered[0] ?? null
+  const activeId = selected?.destination.airportId ?? null
+  const unreachableIds = useMemo(
+    () => (d?.items ?? []).filter((it) => it.status === 'UNREACHABLE').map((it) => it.destination.airportId),
+    [d],
+  )
+
+  const mapRoutes: MapRoute[] = useMemo(() => {
+    if (!d || d.status !== 'OK') return []
+    if (mapScope === 'all') {
+      const out: MapRoute[] = []
+      for (const it of filtered) {
+        const id = it.destination.airportId
+        out.push({ ids: it.normal.airports.map((a) => a.airportId), kind: 'before', key: `b-${id}` })
+        if (it.after) out.push({ ids: it.after.airports.map((a) => a.airportId), kind: 'after', key: `a-${id}` })
+      }
+      return out
+    }
+    if (!selected) return []
+    const out: MapRoute[] = [{ ids: selected.normal.airports.map((a) => a.airportId), kind: 'before', key: `b-${selected.destination.airportId}` }]
+    if (selected.after) out.push({ ids: selected.after.airports.map((a) => a.airportId), kind: 'after', key: `a-${selected.destination.airportId}` })
+    return out
+  }, [d, mapScope, filtered, selected])
+
+  const mapFit = useMemo(() => {
+    if (!d) return [from, transit].filter((x): x is number => x != null)
+    if (mapScope === 'all') {
+      return [d.origin.airportId, d.transit.airportId, ...filtered.map((it) => it.destination.airportId)]
+    }
+    if (!selected) return [d.origin.airportId, d.transit.airportId]
+    const set = new Set<number>([
+      ...selected.normal.airports.map((a) => a.airportId),
+      ...(selected.after ? selected.after.airports.map((a) => a.airportId) : []),
+    ])
+    return [...set]
+  }, [d, from, transit, mapScope, filtered, selected])
+
+  const finding = d
+    ? d.status === 'OK'
+      ? <>Dari <span className="mono">{d.origin.code}</span> lewat <span className="mono">{d.transit.code}</span> ada <b>{num(d.summary.total)} tujuan</b>. Bila <span className="mono">{d.transit.code}</span> ditutup, <b className={d.summary.unreachable ? 'neg' : ''}>{num(d.summary.unreachable)} terputus</b>, <b>{num(d.summary.rerouted)} dialihkan</b>, dan <b>{num(d.summary.directAvailable)}</b> masih punya rute langsung.</>
+      : <>{d.message}</>
+    : q.loading ? <Skel w={440} /> : null
+
+  const sum = d?.summary
+  return (
+    <>
+      <PageHead
+        title="Simulasi penutupan"
+        finding={finding}
+        actions={q.at && d && <span className="small muted">Dihitung {time(q.at)}</span>}
+      />
+      <SimTabs tab="transit" />
+      <form className="input-row" onSubmit={(e) => { e.preventDefault(); submit() }}>
+        <div className="field">
+          <label>Bandara asal</label>
+          <AirportCombobox ariaLabel="Bandara asal" placeholder="Mis. BKK, Bangkok" value={from} width={220} onSelect={(h) => setFrom(h.airportId)} onClear={() => setFrom(null)} />
+          <span className="field-error" />
+        </div>
+        <div className="field">
+          <label>Bandara transit (ditutup)</label>
+          <AirportCombobox ariaLabel="Bandara transit yang ditutup" placeholder="Mis. SIN, Singapore" value={transit} width={220} onSelect={(h) => setTransit(h.airportId)} onClear={() => setTransit(null)} />
+          <span className="field-error" role="alert">{samePair ? 'Bandara transit tidak boleh sama dengan asal' : ''}</span>
+        </div>
+        <div className="field">
+          <label>&nbsp;</label>
+          <span className="btn-pair">
+            <button className="btn primary" type="submit" disabled={!canRun || q.loading}>Analisis transit</button>
+            <button className="btn" type="button" onClick={clear} disabled={!dirty}>Bersihkan</button>
+          </span>
+          <span className="field-error" />
+        </div>
+      </form>
+
+      {q.error ? (
+        <Block><BlockError error={q.error} what="Analisis transit" onRetry={q.reload} lastOk={q.at} /></Block>
+      ) : (
+        <KpiStrip
+          loading={q.loading && !d}
+          items={[
+            { label: 'Tujuan via transit', value: sum && num(sum.total), sub: d && `${d.origin.code} → ${d.transit.code} → tujuan` },
+            { label: 'Terputus saat ditutup', hero: true, value: sum && <span className={sum.unreachable ? 'neg' : ''}>{num(sum.unreachable)}</span>, sub: sum && sum.total > 0 ? pct((100 * sum.unreachable) / sum.total) : undefined },
+            { label: 'Dialihkan ke transit lain', value: sum && num(sum.rerouted), sub: sum && sum.total > 0 ? pct((100 * sum.rerouted) / sum.total) : undefined },
+            { label: 'Penerbangan langsung tersedia', value: sum && num(sum.directAvailable), sub: sum && sum.total > 0 ? pct((100 * sum.directAvailable) / sum.total) : undefined },
+          ]}
+        />
+      )}
+
+      <div className="grid-1-2">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>
+          <Block title={selected ? `Rute ${d!.origin.code} → ${selected.destination.code}` : 'Perbandingan rute'} flush>
+            {!d ? (
+              q.loading ? <TableSkeleton rows={2} cols={2} /> : <p className="block-note">Pilih bandara asal dan bandara transit untuk melihat semua tujuan lanjutan beserta rute penggantinya bila transit ditutup.</p>
+            ) : d.status !== 'OK' ? (
+              <p className="block-note">{d.message}</p>
+            ) : !selected ? (
+              <p className="block-note">Pilih salah satu tujuan pada daftar di bawah untuk membandingkan rute sebelum dan sesudah penutupan.</p>
+            ) : (
+              <div className="strips">
+                <RouteStrip route={selected.normal} label="Sebelum" closedIds={[d.transit.airportId]} />
+                {selected.after ? (
+                  <RouteStrip route={selected.after} label="Sesudah" />
+                ) : (
+                  <div className="strip static"><span className="strip-label">Sesudah</span><span className="neg">Terputus: tidak ada jalur dari <span className="mono">{d.origin.code}</span> ke <span className="mono">{selected.destination.code}</span> tanpa <span className="mono">{d.transit.code}</span>.</span></div>
+                )}
+                <div className="strip static" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  {statusPill(selected)}
+                  <span className="small muted">{selected.destination.name} · {place(selected.destination.city, selected.destination.country)}</span>
+                </div>
+              </div>
+            )}
+          </Block>
+
+          <Block
+            title={d ? `Tujuan via ${d.transit.code} (${num(filtered.length)})` : 'Daftar tujuan lanjutan'}
+            flush
+          >
+            {!d ? (
+              q.loading ? <TableSkeleton rows={6} cols={4} /> : <p className="block-note">Daftar tujuan yang dapat dicapai lewat bandara transit pilihan akan tampil di sini.</p>
+            ) : d.status !== 'OK' ? (
+              <p className="block-note">{d.message}</p>
+            ) : (
+              <>
+                <div className="list-controls" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Segmented
+                    label="Filter status tujuan"
+                    value={statusFilter}
+                    onChange={setStatusFilter}
+                    options={[
+                      { value: 'all', label: `Semua (${d.summary.total})` },
+                      { value: 'UNREACHABLE', label: `Terputus (${d.summary.unreachable})` },
+                      { value: 'REROUTED', label: `Dialihkan (${d.summary.rerouted})` },
+                      { value: 'DIRECT_AVAILABLE', label: `Langsung (${d.summary.directAvailable})` },
+                    ]}
+                  />
+                  <input
+                    className="input list-filter"
+                    style={{ width: 180 }}
+                    placeholder="Cari kode atau kota…"
+                    aria-label="Filter bandara tujuan"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                {filtered.length === 0 ? (
+                  <p className="block-note">Tidak ada tujuan yang cocok dengan filter.</p>
+                ) : (
+                  <div className="table-scroll" style={{ height: 420 }} tabIndex={0}>
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th>Kode</th>
+                          <th>Tujuan</th>
+                          <th>Status</th>
+                          <th className="num">Pengganti</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((it) => {
+                          const id = it.destination.airportId
+                          const via = it.after && it.after.airports.length > 2 ? it.after.airports.slice(1, -1).map((a) => a.code).join(', ') : null
+                          return (
+                            <tr
+                              key={id}
+                              className={'two clickable' + (activeId === id ? ' selected' : '') + (hoverId === id ? ' hover' : '')}
+                              onClick={() => setSelectedId(id)}
+                              onMouseEnter={() => setHoverId(id)}
+                              onMouseLeave={() => setHoverId(null)}
+                            >
+                              <td className="mono">{it.destination.code}</td>
+                              <td>
+                                {it.destination.name}
+                                <span className="sub">{place(it.destination.city, it.destination.country)}</span>
+                              </td>
+                              <td>
+                                <span className={'pill ' + (it.status === 'UNREACHABLE' ? 'neg' : it.status === 'REROUTED' ? 'accent' : 'pos')}>
+                                  {statusLabel(it.status)}
+                                </span>
+                              </td>
+                              <td className="num">
+                                {it.status === 'UNREACHABLE' ? (
+                                  <span className="neg">–</span>
+                                ) : it.status === 'DIRECT_AVAILABLE' ? (
+                                  <>
+                                    <span>Langsung</span>
+                                    <span className="sub">{it.delta ? signed(it.delta.km, 'km') : ''}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="mono">via {via}</span>
+                                    <span className="sub">{it.delta ? signed(it.delta.km, 'km') : ''}</span>
+                                  </>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </Block>
+        </div>
+
+        <Block
+          title="Peta jangkauan & pengalihan"
+          flush
+          className="map-col"
+          actions={
+            d && d.status === 'OK' && (
+              <Segmented
+                label="Cakupan peta"
+                value={mapScope}
+                onChange={setMapScope}
+                options={[
+                  { value: 'selected', label: 'Tujuan terpilih' },
+                  { value: 'all', label: 'Semua tujuan' },
+                ]}
+              />
+            )
+          }
+        >
+          <MapView
+            height="tall"
+            edges="all"
+            routes={mapRoutes}
+            closed={d ? [d.transit.airportId] : transit != null ? [transit] : []}
+            isolated={unreachableIds}
+            marked={d ? [d.origin.airportId] : from != null ? [from] : []}
+            hoverId={hoverId}
+            onHover={setHoverId}
+            labelRouteNodes={mapScope === 'selected'}
+            fit={mapFit}
+            legend={mapRoutes.length ? ['before', 'after'] : undefined}
+          />
+        </Block>
+      </div>
+    </>
   )
 }
 
